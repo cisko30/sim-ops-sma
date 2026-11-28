@@ -47,7 +47,7 @@ export function normalizeRombelName(r?: string): string {
   if (clean.startsWith('XI-MIPA 2') || clean.startsWith('XI-IPA 2')) return 'XI-2';
   if (clean.startsWith('XII-MIPA 1') || clean.startsWith('XII-IPA 1')) return 'XII-1';
   if (clean.startsWith('XII-IPS 1')) return 'XII-2';
-  clean = clean.replace(/^(X|XI|XII)\s+(\d+)$/i, '$1-$2');
+  clean = clean.replace(/^(XII|XI|X)\s+(\d+)$/i, '$1-$2');
   return clean;
 }
 
@@ -55,7 +55,8 @@ export function normalizeRombelName(r?: string): string {
 export function sortRombelsNaturally(rombels: string[]): string[] {
   const parse = (name: string) => {
     const clean = name.replace(/^Kelas\s+/i, '').trim();
-    const match = clean.match(/^(X|XI|XII)[-\s]?(\d+)?/i);
+    // Urutkan alternatif dari yang terpanjang (XII -> XI -> X) agar "XI-1" tidak tertangkap sebagai "X"
+    const match = clean.match(/^(XII|XI|X)[-\s]?(\d+)?/i);
     if (!match) return { grade: 99, num: 99, original: name };
     const gradeStr = match[1].toUpperCase();
     const grade = gradeStr === 'X' ? 1 : gradeStr === 'XI' ? 2 : 3;
@@ -224,28 +225,30 @@ export const BendaharaKeuanganView: React.FC<BendaharaKeuanganViewProps> = ({
   const [selectedStatus, setSelectedStatus] = useState('Semua');
   const [filterPipOnly, setFilterPipOnly] = useState(false);
 
-  // Available Rombels: Clean, deduplicated, sorted naturally (X-1 to X-10, XI-1 to XI-10, XII-1 to XII-10)
+  // Available Rombels: Sinkron dengan Data Rombel & Siswa, terurut alami (X-1..X-10, XI-1..XI-10, XII-1..XII-10)
   const rombelOptions = useMemo(() => {
     const set = new Set<string>();
 
-    // 1. Always include official 30 rombels of SMA NU Kaplongan
-    DAFTAR_30_ROMBEL.forEach(r => set.add(r));
-
-    // 2. Add from rombelList if valid
+    // 1. Ambil dari rombelList (Data Rombel Master) agar sinkron penuh dengan pengaturan kelas sekolah
     rombelList.forEach(r => {
       const clean = normalizeRombelName(r.namaRombel);
-      if (clean && /^(X|XI|XII)-\d+$/i.test(clean)) {
+      if (clean && /^(XII|XI|X)-\d+$/i.test(clean)) {
         set.add(clean);
       }
     });
 
-    // 3. Add from siswaList if valid
+    // 2. Tambahkan rombel yang melekat pada data siswa jika ada
     siswaList.forEach(s => {
       const clean = normalizeRombelName(s.rombel);
-      if (clean && /^(X|XI|XII)-\d+$/i.test(clean)) {
+      if (clean && /^(XII|XI|X)-\d+$/i.test(clean)) {
         set.add(clean);
       }
     });
+
+    // 3. Fallback ke daftar standar 30 rombel hanya jika belum ada rombel terdaftar sama sekali
+    if (set.size === 0) {
+      DAFTAR_30_ROMBEL.forEach(r => set.add(r));
+    }
 
     return sortRombelsNaturally(Array.from(set));
   }, [siswaList, rombelList]);

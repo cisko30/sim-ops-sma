@@ -57,7 +57,10 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
   const [internalSiswaList, setInternalSiswaList] = useState<SiswaItem[]>(() => {
     try {
       const saved = localStorage.getItem('sim_ops_master_siswa');
-      if (saved) return JSON.parse(saved);
+      if (saved !== null) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
     } catch (e) {
       console.error(e);
     }
@@ -96,6 +99,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
 
   const [isSiswaModalOpen, setIsSiswaModalOpen] = useState(false);
   const [editingSiswa, setEditingSiswa] = useState<SiswaItem | null>(null);
+  const [isDeleteAllSiswaModalOpen, setIsDeleteAllSiswaModalOpen] = useState(false);
 
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [importType, setImportType] = useState<'gtk' | 'siswa'>('gtk');
@@ -212,6 +216,14 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
   const handleDeleteSiswa = (id: string) => {
     setSiswaList(prev => prev.filter(s => s.id !== id));
     onShowToast('Data siswa berhasil dihapus.');
+  };
+
+  const handleDeleteAllSiswa = () => {
+    const count = siswaList.length;
+    setSiswaList([]);
+    localStorage.setItem('sim_ops_master_siswa', '[]');
+    setIsDeleteAllSiswaModalOpen(false);
+    onShowToast(`Seluruh ${count} data peserta didik berhasil dihapus!`);
   };
 
   const handleImportSiswa = (items: SiswaItem[], replace: boolean) => {
@@ -342,20 +354,34 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
     });
   }, [siswaList, searchQuery, filterStatus]);
 
-  // Rombel Filtering
+  // Rombel Filtering & Natural Sorting (X-1..X-10, XI-1..XI-10, XII-1..XII-10)
   const filteredRombel = useMemo(() => {
-    return rombelList.filter((r) => {
-      const matchSearch =
-        r.namaRombel.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        r.ruang.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        r.waliKelas.toLowerCase().includes(searchQuery.toLowerCase());
-      const matchFilter =
-        filterStatus === 'ALL' ||
-        (filterStatus === 'X' && r.tingkat === 'X') ||
-        (filterStatus === 'XI' && r.tingkat === 'XI') ||
-        (filterStatus === 'XII' && r.tingkat === 'XII');
-      return matchSearch && matchFilter;
-    });
+    const parseRombel = (name: string) => {
+      const m = name.trim().match(/^(XII|XI|X)[-\s]?(\d+)?/i);
+      if (!m) return { g: 99, n: 99 };
+      const gs = m[1].toUpperCase();
+      return { g: gs === 'X' ? 1 : gs === 'XI' ? 2 : 3, n: m[2] ? parseInt(m[2], 10) : 0 };
+    };
+    return rombelList
+      .filter((r) => {
+        const matchSearch =
+          r.namaRombel.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          r.ruang.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          r.waliKelas.toLowerCase().includes(searchQuery.toLowerCase());
+        const matchFilter =
+          filterStatus === 'ALL' ||
+          (filterStatus === 'X' && r.tingkat === 'X') ||
+          (filterStatus === 'XI' && r.tingkat === 'XI') ||
+          (filterStatus === 'XII' && r.tingkat === 'XII');
+        return matchSearch && matchFilter;
+      })
+      .sort((a, b) => {
+        const pa = parseRombel(a.namaRombel);
+        const pb = parseRombel(b.namaRombel);
+        if (pa.g !== pb.g) return pa.g - pb.g;
+        if (pa.n !== pb.n) return pa.n - pb.n;
+        return a.namaRombel.localeCompare(b.namaRombel);
+      });
   }, [rombelList, searchQuery, filterStatus]);
 
   // Mapel Filtering
@@ -714,6 +740,18 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                 <span>Import Banyak</span>
               </button>
 
+              {siswaList.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setIsDeleteAllSiswaModalOpen(true)}
+                  className="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:hover:bg-rose-950/70 dark:text-rose-300 text-xs font-semibold flex items-center gap-1.5 border border-rose-200 dark:border-rose-800/60 transition-colors cursor-pointer"
+                  title="Kosongkan seluruh data peserta didik"
+                >
+                  <span className="material-symbols-outlined text-base">delete_sweep</span>
+                  <span>Hapus Semua</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => {
@@ -743,7 +781,50 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container/60">
-                {filteredSiswa.map((s) => (
+                {filteredSiswa.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="py-12 px-4 text-center">
+                      <div className="flex flex-col items-center justify-center gap-2 text-on-surface-variant">
+                        <span className="material-symbols-outlined text-4xl text-outline/60">group_off</span>
+                        <div className="font-bold text-sm text-primary">
+                          {siswaList.length === 0 ? 'Data Peserta Didik Kosong (0 Siswa)' : 'Tidak ada siswa yang sesuai pencarian'}
+                        </div>
+                        <p className="text-xs max-w-md text-on-surface-variant">
+                          {siswaList.length === 0
+                            ? 'Belum ada data siswa tersimpan. Klik "Tambah Siswa" atau "Import Banyak" untuk mengunggah data peserta didik dari Excel / Dapodik.'
+                            : 'Ubah kata kunci pencarian atau pilih filter status lain.'}
+                        </p>
+                        {siswaList.length === 0 && (
+                          <div className="flex items-center gap-2 mt-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setImportType('siswa');
+                                setIsImportModalOpen(true);
+                              }}
+                              className="px-3.5 py-2 rounded-xl bg-surface-container-low text-primary text-xs font-semibold hover:bg-surface-container flex items-center gap-1.5 border border-surface-container"
+                            >
+                              <span className="material-symbols-outlined text-base">upload_file</span>
+                              <span>Import Banyak (CSV/Excel)</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingSiswa(null);
+                                setIsSiswaModalOpen(true);
+                              }}
+                              className="px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-container flex items-center gap-1.5 shadow-sm"
+                            >
+                              <span className="material-symbols-outlined text-base">person_add</span>
+                              <span>Tambah Siswa</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ) : (
+                  filteredSiswa.map((s) => (
                   <tr key={s.id} className="hover:bg-surface-container-low/40">
                     <td className="py-3 px-4">
                       <div className="font-bold text-primary">{s.nama}</div>
@@ -822,7 +903,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                       </div>
                     </td>
                   </tr>
-                ))}
+                )))}
               </tbody>
             </table>
           </div>
@@ -1355,6 +1436,60 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
         mapelList={mapelList}
         onSaveAll={handleSaveAllMapel}
       />
+
+      {/* Modal: Konfirmasi Hapus Semua Data Siswa */}
+      {isDeleteAllSiswaModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs animate-fade-in"
+          onClick={() => setIsDeleteAllSiswaModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-surface border border-surface-container shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-4 bg-rose-50 dark:bg-rose-950/50 border-b border-rose-200 dark:border-rose-800/60 flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300 flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-2xl">delete_forever</span>
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-rose-800 dark:text-rose-200">
+                  Hapus Semua Data Peserta Didik?
+                </h3>
+                <p className="text-xs text-rose-700/80 dark:text-rose-300/80">
+                  Tindakan ini mengosongkan seluruh daftar siswa.
+                </p>
+              </div>
+            </div>
+
+            <div className="p-6 space-y-3 text-xs text-on-surface-variant">
+              <p className="leading-relaxed">
+                Sebanyak <strong className="text-rose-700 dark:text-rose-300">{siswaList.length} data siswa</strong> akan dihapus permanen dari daftar peserta didik (dan tersinkron ke cloud).
+              </p>
+              <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container text-[11px] leading-relaxed">
+                <strong className="text-primary">Catatan Aman:</strong> Data GTK, Rombongan Belajar, Mapel, Jurnal Harian, serta pengaturan sekolah tidak akan ikut terhapus.
+              </div>
+            </div>
+
+            <div className="px-6 py-4 bg-surface-container-low border-t border-surface-container flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsDeleteAllSiswaModalOpen(false)}
+                className="px-4 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high text-xs font-semibold text-on-surface-variant cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteAllSiswa}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-base">delete_sweep</span>
+                <span>Ya, Hapus Semua ({siswaList.length})</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

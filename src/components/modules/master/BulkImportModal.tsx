@@ -55,6 +55,33 @@ Siti Rahmawati\t0089123404\t242510024\tXII-1 (Fase F)\tP\tResidu Dukcapil\tBukan
     reader.readAsText(file);
   };
 
+  const splitDelimitedLine = (line: string, delimiter: string): string[] => {
+    if (delimiter !== ',') {
+      return line.split(delimiter).map(c => c.trim().replace(/^"|"$/g, ''));
+    }
+    const result: string[] = [];
+    let current = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (inQuotes && line[i + 1] === '"') {
+          current += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (ch === ',' && !inQuotes) {
+        result.push(current.trim());
+        current = '';
+      } else {
+        current += ch;
+      }
+    }
+    result.push(current.trim());
+    return result;
+  };
+
   const parseInput = (text: string) => {
     setParseError(null);
     if (!text.trim()) {
@@ -76,8 +103,10 @@ Siti Rahmawati\t0089123404\t242510024\tXII-1 (Fase F)\tP\tResidu Dukcapil\tBukan
     else if (firstLine.includes(',')) delimiter = ',';
 
     // Check if line 0 is a header row
-    const lowerFirst = firstLine.toLowerCase();
-    const hasHeader = lowerFirst.includes('nama') || lowerFirst.includes('nip') || lowerFirst.includes('nisn');
+    const headerCols = splitDelimitedLine(firstLine, delimiter).map(h => h.toLowerCase());
+    const hasHeader = headerCols.some(h =>
+      h.includes('nama') || h.includes('nip') || h.includes('nisn') || h === 'no' || h === 'jk'
+    );
     const dataLines = hasHeader ? lines.slice(1) : lines;
 
     if (dataLines.length === 0) {
@@ -86,26 +115,43 @@ Siti Rahmawati\t0089123404\t242510024\tXII-1 (Fase F)\tP\tResidu Dukcapil\tBukan
       return;
     }
 
+    // Pemetaan kolom cerdas berdasarkan header jika ada header
+    const findHeaderIdx = (matcher: (h: string) => boolean) => headerCols.findIndex(matcher);
+    const colIdxMap = hasHeader ? {
+      no: findHeaderIdx(h => h === 'no' || h === 'no.' || h === 'nomor'),
+      nama: findHeaderIdx(h => h.includes('nama') && !h.includes('ayah') && !h.includes('ibu') && !h.includes('wali') && !h.includes('orang') && !h.includes('sekolah')),
+      nisn: findHeaderIdx(h => h.includes('nisn')),
+      nipd: findHeaderIdx(h => h.includes('nipd')),
+      jk: findHeaderIdx(h => h === 'jk' || h === 'l/p' || h.includes('kelamin') || h.includes('gender')),
+      rombel: findHeaderIdx(h => (h.includes('rombel') || h === 'kelas' || h.includes('kelas saat')) && !h.includes('wali')),
+      nikStatus: findHeaderIdx(h => h.includes('dukcapil') || h.includes('verval')),
+      pipStatus: findHeaderIdx(h => h.includes('pip') && !h.includes('nominal')),
+      nominalPip: findHeaderIdx(h => h.includes('nominal') && h.includes('pip')),
+      wali: findHeaderIdx(h => h.includes('wali kelas') || h === 'wali')
+    } : null;
+
     const rows: any[] = [];
+    const batchTs = Date.now();
 
     dataLines.forEach((line, index) => {
-      const cols = line.split(delimiter).map(c => c.trim().replace(/^"|"$/g, ''));
+      const cols = splitDelimitedLine(line, delimiter);
       if (cols.length < 2) return; // Skip empty / malformed
 
       if (isGtk) {
         // [Nama, NIP/NUPTK, Jenis PTK, Status Kepegawaian, Mapel, JTM, Tugas Tambahan, Sertifikasi, No HP]
-        const nama = cols[0] || `Guru ${index + 1}`;
-        const nip = cols[1] || '-';
-        const jenisPtk = cols[2] || 'Guru Mapel';
-        const statusKepegawaian = (['PNS', 'GTY', 'PPPK', 'Honor Sekolah'].includes(cols[3]) ? cols[3] : 'GTY') as any;
-        const mapel = cols[4] || 'Umum';
-        const jtm = Number(cols[5]) || 24;
-        const tugasTambahan = cols[6] || 'Tidak Ada';
-        const sertifikasi = (cols[7] && cols[7].toLowerCase().includes('sudah') ? 'Sudah Sertifikasi' : 'Belum') as any;
-        const hp = cols[8] || '-';
+        const offset = /^\d{1,4}$/.test(cols[0]) && cols.length >= 3 ? 1 : 0;
+        const nama = cols[offset] || `Guru ${index + 1}`;
+        const nip = cols[offset + 1] || '-';
+        const jenisPtk = cols[offset + 2] || 'Guru Mapel';
+        const statusKepegawaian = (['PNS', 'GTY', 'PPPK', 'Honor Sekolah'].includes(cols[offset + 3]) ? cols[offset + 3] : 'GTY') as any;
+        const mapel = cols[offset + 4] || 'Umum';
+        const jtm = Number(cols[offset + 5]) || 24;
+        const tugasTambahan = cols[offset + 6] || 'Tidak Ada';
+        const sertifikasi = (cols[offset + 7] && cols[offset + 7].toLowerCase().includes('sudah') ? 'Sudah Sertifikasi' : 'Belum') as any;
+        const hp = cols[offset + 8] || '-';
 
         const item: GTKItem = {
-          id: `gtk-import-${Date.now()}-${index}`,
+          id: `gtk-import-${batchTs}-${index}`,
           nama,
           nipNuptk: nip,
           jenisPtk,
@@ -126,20 +172,70 @@ Siti Rahmawati\t0089123404\t242510024\tXII-1 (Fase F)\tP\tResidu Dukcapil\tBukan
         };
         rows.push(item);
       } else {
-        // Siswa: [Nama, NISN, NIPD, Rombel, L/P, Status Dukcapil, Status PIP, Nominal PIP, Wali Kelas]
-        const nama = cols[0] || `Siswa ${index + 1}`;
-        const nisn = cols[1] || `00${Math.floor(10000000 + Math.random() * 90000000)}`;
-        const nipd = cols[2] || `2425${Math.floor(10000 + Math.random() * 90000)}`;
-        const rombel = cols[3] || 'X-1 (Fase E)';
-        const jk = (cols[4] && cols[4].toUpperCase().startsWith('P') ? 'P' : 'L') as 'L' | 'P';
-        const nikStatus = (cols[5] && cols[5].toLowerCase().includes('residu') ? 'Residu Dukcapil' : 'Valid') as any;
-        const pipSt = cols[6] || 'Bukan Penerima';
-        const pipStatus = (pipSt.toLowerCase().includes('aktif') ? 'Penerima Aktif' : pipSt.toLowerCase().includes('nominasi') ? 'Nominasi' : 'Bukan Penerima') as any;
-        const nominal = Number(cols[7]) || (pipStatus !== 'Bukan Penerima' ? 1800000 : 0);
-        const wali = cols[8] || 'Wali Kelas SMA NU';
+        let nama = '';
+        let nisn = '';
+        let nipd = '';
+        let rombel = 'X-1';
+        let jk: 'L' | 'P' = 'L';
+        let nikStatus: any = 'Valid';
+        let pipStatus: any = 'Bukan Penerima';
+        let nominal = 0;
+        let wali = 'Wali Kelas';
+
+        // Deteksi format Dapodik dengan kolom No urut di depan (mis. No | Nama | JK | NISN | ...)
+        const looksLikeNoFirst =
+          /^\d{1,4}$/.test(cols[0]) &&
+          /[a-zA-Z]{2,}/.test(cols[1] || '') &&
+          (/^[LP]$/i.test(cols[2] || '') || /^\d{9,10}$/.test(cols[3] || ''));
+
+        if (colIdxMap && colIdxMap.nama !== -1) {
+          nama = cols[colIdxMap.nama] || `Siswa ${index + 1}`;
+          nisn = colIdxMap.nisn !== -1 && cols[colIdxMap.nisn] ? cols[colIdxMap.nisn] : `00${Math.floor(10000000 + Math.random() * 90000000)}`;
+          nipd = colIdxMap.nipd !== -1 && cols[colIdxMap.nipd] ? cols[colIdxMap.nipd] : `2425${String(index + 1).padStart(5, '0')}`;
+          rombel = colIdxMap.rombel !== -1 && cols[colIdxMap.rombel] ? cols[colIdxMap.rombel].replace(/\s*\(Fase\s+[EF]\)/gi, '').trim() : 'X-1';
+          const rawJk = colIdxMap.jk !== -1 ? cols[colIdxMap.jk] : '';
+          jk = rawJk && rawJk.toUpperCase().startsWith('P') ? 'P' : 'L';
+          const rawNik = colIdxMap.nikStatus !== -1 ? cols[colIdxMap.nikStatus] : '';
+          nikStatus = rawNik && rawNik.toLowerCase().includes('residu') ? 'Residu Dukcapil' : 'Valid';
+          const rawPip = colIdxMap.pipStatus !== -1 ? cols[colIdxMap.pipStatus] : 'Bukan Penerima';
+          pipStatus = rawPip.toLowerCase().includes('aktif') || rawPip.toLowerCase() === 'ya'
+            ? 'Penerima Aktif'
+            : rawPip.toLowerCase().includes('nominasi')
+              ? 'Nominasi'
+              : 'Bukan Penerima';
+          nominal = colIdxMap.nominalPip !== -1 ? (Number(cols[colIdxMap.nominalPip]) || 0) : (pipStatus !== 'Bukan Penerima' ? 1800000 : 0);
+          wali = colIdxMap.wali !== -1 && cols[colIdxMap.wali] ? cols[colIdxMap.wali] : 'Wali Kelas';
+        } else if (looksLikeNoFirst) {
+          // Format ekspor Dapodik tanpa header: [No, Nama, JK/NIPD, NISN, ...]
+          nama = cols[1] || `Siswa ${index + 1}`;
+          const col2 = (cols[2] || '').trim();
+          const col3 = (cols[3] || '').trim();
+          if (/^[LP]$/i.test(col2)) {
+            jk = col2.toUpperCase() === 'P' ? 'P' : 'L';
+            nisn = /^\d{8,12}$/.test(col3) ? col3 : `00${Math.floor(10000000 + Math.random() * 90000000)}`;
+            nipd = `2425${String(index + 1).padStart(5, '0')}`;
+          } else {
+            nipd = col2 || `2425${String(index + 1).padStart(5, '0')}`;
+            nisn = col3 || `00${Math.floor(10000000 + Math.random() * 90000000)}`;
+          }
+          const detectedRombel = cols.find(c => /^(XII|XI|X)[-\s]?\d{1,2}(\s*\(Fase\s+[EF]\))?$/i.test(c));
+          rombel = detectedRombel ? detectedRombel.replace(/\s*\(Fase\s+[EF]\)/gi, '').trim() : 'X-1';
+        } else {
+          // Format standar template: [Nama, NISN, NIPD, Rombel, L/P, Status Dukcapil, Status PIP, Nominal PIP, Wali Kelas]
+          nama = cols[0] || `Siswa ${index + 1}`;
+          nisn = cols[1] || `00${Math.floor(10000000 + Math.random() * 90000000)}`;
+          nipd = cols[2] || `2425${Math.floor(10000 + Math.random() * 90000)}`;
+          rombel = (cols[3] || 'X-1').replace(/\s*\(Fase\s+[EF]\)/gi, '').trim();
+          jk = (cols[4] && cols[4].toUpperCase().startsWith('P') ? 'P' : 'L') as 'L' | 'P';
+          nikStatus = (cols[5] && cols[5].toLowerCase().includes('residu') ? 'Residu Dukcapil' : 'Valid') as any;
+          const pipSt = cols[6] || 'Bukan Penerima';
+          pipStatus = (pipSt.toLowerCase().includes('aktif') ? 'Penerima Aktif' : pipSt.toLowerCase().includes('nominasi') ? 'Nominasi' : 'Bukan Penerima') as any;
+          nominal = Number(cols[7]) || (pipStatus !== 'Bukan Penerima' ? 1800000 : 0);
+          wali = cols[8] || 'Wali Kelas';
+        }
 
         const item: SiswaItem = {
-          id: `sis-import-${Date.now()}-${index}`,
+          id: `sis-import-${batchTs}-${index}`,
           nama,
           nisn,
           nipd,

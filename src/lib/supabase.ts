@@ -439,26 +439,52 @@ async function pushRelationalTables(cfg: SupabaseConfig, payload: SupabaseSyncPa
     });
   }
 
-  // B. Upsert Siswa
-  if (Array.isArray(payload.siswaList) && payload.siswaList.length > 0) {
-    const siswaRows = payload.siswaList.map(s => ({
-      id: s.id,
-      nisn: s.nisn,
-      nipd: s.nipd,
-      nama: s.nama,
-      rombel: s.rombel,
-      jenis_kelamin: s.jenisKelamin,
-      nik_status: s.nikStatus,
-      pip_status: s.pipStatus,
-      nominal_pip: s.nominalPip || 0,
-      wali_kelas: s.waliKelas
-    }));
+  // B. Sync Siswa (hapus semua bila kosong, bersihkan siswa yang dihapus, lalu upsert per batch)
+  if (Array.isArray(payload.siswaList)) {
+    if (payload.siswaList.length === 0) {
+      await fetch(`${cfg.url}/rest/v1/siswa?id=neq.empty`, {
+        method: 'DELETE',
+        headers: getHeaders(cfg.anonKey)
+      }).catch(() => {});
+    } else {
+      const existingRes = await fetch(`${cfg.url}/rest/v1/siswa?select=id`, {
+        headers: getHeaders(cfg.anonKey)
+      }).catch(() => null);
 
-    await fetch(`${cfg.url}/rest/v1/siswa`, {
-      method: 'POST',
-      headers: getHeaders(cfg.anonKey, 'resolution=merge-duplicates'),
-      body: JSON.stringify(siswaRows)
-    });
+      if (existingRes && existingRes.ok) {
+        const existingRows: { id: string }[] = await existingRes.json();
+        const currentIds = new Set(payload.siswaList.map(s => s.id));
+        const deletedIds = existingRows.map(r => r.id).filter(id => !currentIds.has(id));
+        for (let i = 0; i < deletedIds.length; i += 100) {
+          const inList = deletedIds.slice(i, i + 100).map(id => `"${id.replace(/"/g, '')}"`).join(',');
+          await fetch(`${cfg.url}/rest/v1/siswa?id=in.(${encodeURIComponent(inList)})`, {
+            method: 'DELETE',
+            headers: getHeaders(cfg.anonKey)
+          }).catch(() => {});
+        }
+      }
+
+      const siswaRows = payload.siswaList.map(s => ({
+        id: s.id,
+        nisn: s.nisn,
+        nipd: s.nipd,
+        nama: s.nama,
+        rombel: s.rombel,
+        jenis_kelamin: s.jenisKelamin,
+        nik_status: s.nikStatus,
+        pip_status: s.pipStatus,
+        nominal_pip: s.nominalPip || 0,
+        wali_kelas: s.waliKelas
+      }));
+
+      for (let i = 0; i < siswaRows.length; i += 200) {
+        await fetch(`${cfg.url}/rest/v1/siswa`, {
+          method: 'POST',
+          headers: getHeaders(cfg.anonKey, 'resolution=merge-duplicates'),
+          body: JSON.stringify(siswaRows.slice(i, i + 200))
+        });
+      }
+    }
   }
 
   // C. Upsert Rombel

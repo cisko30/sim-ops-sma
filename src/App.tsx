@@ -151,9 +151,10 @@ export const App: React.FC = () => {
     try {
       if (isDBCleared()) return [];
       const saved = localStorage.getItem('sim_ops_master_siswa');
-      if (saved) {
+      if (saved !== null) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
+        if (Array.isArray(parsed)) {
+          if (parsed.length === 0) return [];
           return parsed.map((s: SiswaItem) => {
             let cleanRombel = (s.rombel || '').replace(/\s*\(Fase\s+[EF]\)/gi, '').trim();
             if (cleanRombel === 'X-A' || cleanRombel === 'X A') cleanRombel = 'X-1';
@@ -184,11 +185,12 @@ export const App: React.FC = () => {
     try {
       if (isDBCleared()) return [];
       const saved = localStorage.getItem('sim_ops_master_rombel');
-      if (saved) {
+      if (saved !== null) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
+        if (Array.isArray(parsed)) {
+          if (parsed.length === 0) return [];
           const cleaned = parsed.filter((r: RombelItem) => !['X-A', 'X-B', 'XI-MIPA 1', 'XI-MIPA 2', 'XII-MIPA 1', 'XII-IPS 1'].includes(r.namaRombel));
-          if (cleaned.length >= 6) return cleaned;
+          if (cleaned.length > 0) return cleaned;
         }
       }
     } catch (e) {
