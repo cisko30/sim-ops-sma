@@ -16,6 +16,7 @@ import {
   JurnalKasEntry,
   JurnalKerjaBendaharaEntry
 } from '../types/finance';
+import { SimulationTeacherDraft } from '../utils/aiJtmSimulator';
 
 export interface SupabaseConfig {
   url: string;
@@ -36,6 +37,7 @@ export interface SupabaseSyncPayload {
   honorOverrides?: Record<string, Partial<HonorTeacherOverride>>;
   jurnalKasList?: JurnalKasEntry[];
   jurnalKerjaBendahara?: JurnalKerjaBendaharaEntry[];
+  simulasiJtmDrafts?: SimulationTeacherDraft[];
   schoolInfo: SchoolInfo;
   isCleared: boolean;
   version: string;

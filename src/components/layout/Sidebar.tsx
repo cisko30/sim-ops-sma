@@ -62,6 +62,7 @@ const NAV_SECTIONS: NavSection[] = [
     title: 'Manajemen Kurikulum',
     icon: 'calculate',
     items: [
+      { name: 'Simulasi AI Sertifikasi', path: 'simulasi-ai-jtm', icon: 'auto_awesome', indicator: true },
       { name: 'Rombel & Kalkulator JTM', path: 'rombel-dan-kalkulator-jtm', icon: 'calculate' },
       { name: 'Distribusi Mengajar', path: 'distribusi-mengajar', icon: 'assignment_ind' },
       { name: 'Linieritas Sertifikasi', path: 'linieritas-sertifikasi', icon: 'verified_user' },

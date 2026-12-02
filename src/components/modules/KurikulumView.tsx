@@ -2,20 +2,41 @@ import React, { useState, useEffect } from 'react';
 import {
   MOCK_GTK_LIST,
   GTKItem,
+  RombelItem,
+  MapelItem,
   DAPODIK_TUGAS_TAMBAHAN_LIST,
   DAFTAR_30_ROMBEL
 } from '../../data/modulesData';
+import { SchoolInfo } from '../../types';
+import { SimulationTeacherDraft } from '../../utils/aiJtmSimulator';
+import { AiJtmSimulatorView } from './kurikulum/AiJtmSimulatorView';
 
 interface KurikulumViewProps {
-  subType: 'rombel-dan-kalkulator-jtm' | 'distribusi-mengajar' | 'linieritas-sertifikasi';
+  subType: 'simulasi-ai-jtm' | 'rombel-dan-kalkulator-jtm' | 'distribusi-mengajar' | 'linieritas-sertifikasi';
   onShowToast: (msg: string) => void;
   gtkList?: GTKItem[];
+  setGtkList?: React.Dispatch<React.SetStateAction<GTKItem[]>>;
+  rombelList?: RombelItem[];
+  mapelList?: MapelItem[];
+  schoolInfo?: SchoolInfo;
+  simulasiDrafts?: SimulationTeacherDraft[];
+  onUpdateSimulasiDrafts?: (drafts: SimulationTeacherDraft[]) => void;
+  onNavigateToGtk?: () => void;
+  onAddActivity?: (title: string, desc: string) => void;
 }
 
 export const KurikulumView: React.FC<KurikulumViewProps> = ({
   subType,
   onShowToast,
-  gtkList = MOCK_GTK_LIST
+  gtkList = MOCK_GTK_LIST,
+  setGtkList,
+  rombelList = [],
+  mapelList = [],
+  schoolInfo,
+  simulasiDrafts,
+  onUpdateSimulasiDrafts,
+  onNavigateToGtk,
+  onAddActivity
 }) => {
   // Filter for selecting teacher
   const [filterGuruType, setFilterGuruType] = useState<'semua' | 'sertifikasi' | 'kritis'>('sertifikasi');
@@ -128,6 +149,23 @@ export const KurikulumView: React.FC<KurikulumViewProps> = ({
     setExtraHours(0);
     onShowToast(`Isian simulasi ${selectedGuru.nama} dikembalikan ke data awal Dapodik.`);
   };
+
+  if (subType === 'simulasi-ai-jtm') {
+    return (
+      <AiJtmSimulatorView
+        schoolInfo={schoolInfo}
+        gtkList={gtkList}
+        onApplyToGtkList={(nextList) => setGtkList?.(nextList)}
+        rombelList={rombelList}
+        mapelList={mapelList}
+        simulasiDrafts={simulasiDrafts}
+        onUpdateSimulasiDrafts={onUpdateSimulasiDrafts}
+        onNavigateToGtk={onNavigateToGtk}
+        onShowToast={onShowToast}
+        onAddActivity={onAddActivity}
+      />
+    );
+  }
 
   return (
     <div className="flex flex-col gap-space-lg">
@@ -691,7 +729,40 @@ export const KurikulumView: React.FC<KurikulumViewProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      onShowToast(`Simulasi beban mengajar ${selectedGuru.nama} (${simulatedTotal} JTM) berhasil disimpan ke basis data Dapodik lokal!`);
+                      if (setGtkList && selectedGuru.id !== 'gtk-none') {
+                        const dutySummary =
+                          totalDutyHours > 0
+                            ? `${primaryDuty.id !== 'none' ? primaryDuty.nama.split('(')[0].trim() : ''}${
+                                secondaryDuties.length > 0
+                                  ? `${primaryDuty.id !== 'none' ? ' & ' : ''}${secondaryDuties
+                                      .map((d) => d.nama.split('(')[0].trim())
+                                      .join(', ')}`
+                                  : ''
+                              } (${totalDutyHours} Jam)`
+                            : 'Tidak Ada (0 Jam)';
+                        setGtkList((prev) =>
+                          prev.map((g) =>
+                            g.id === selectedGuru.id
+                              ? {
+                                  ...g,
+                                  jpPerRombel: alokasiJp,
+                                  jumlahRombel: selectedRombels.length,
+                                  rombelList: [...selectedRombels],
+                                  jtmTatapMuka: calculatedTatapMuka,
+                                  jtmTugasTambahan: totalDutyHours,
+                                  tugasTambahan: dutySummary,
+                                  tugasTambahanId:
+                                    primaryDuty.id !== 'none'
+                                      ? primaryDuty.id
+                                      : secondaryDuties[0]?.id || 'none',
+                                  totalJtm: simulatedTotal,
+                                  statusInfoGtk: simulatedTotal >= 24 && simulatedTotal <= 40 ? 'Valid' : 'Belum Valid'
+                                }
+                              : g
+                          )
+                        );
+                      }
+                      onShowToast(`Simulasi beban mengajar ${selectedGuru.nama} (${simulatedTotal} JTM) berhasil diterapkan ke Data GTK!`);
                     }}
                     className="flex-1 py-2.5 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-container flex items-center justify-center gap-1.5 shadow-sm"
                   >

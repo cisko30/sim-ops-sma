@@ -52,6 +52,7 @@ import {
   JurnalKasEntry,
   JurnalKerjaBendaharaEntry
 } from './types/finance';
+import { SimulationTeacherDraft } from './utils/aiJtmSimulator';
 
 export const App: React.FC = () => {
   const [currentPath, setCurrentPath] = useState<string>(() => {
@@ -336,6 +337,16 @@ export const App: React.FC = () => {
     }
     return [];
   });
+
+  const [simulasiJtmDrafts, setSimulasiJtmDrafts] = useState<SimulationTeacherDraft[]>(() => {
+    try {
+      const saved = localStorage.getItem('simops_simulasi_jtm');
+      if (saved) return JSON.parse(saved);
+    } catch (e) {
+      console.error(e);
+    }
+    return [];
+  });
   
   // Cloud Sync state (Supabase PostgreSQL Cloud + Cloudflare Pages KV Fallback)
   const [isCloudSyncing, setIsCloudSyncing] = useState<boolean>(false);
@@ -366,6 +377,7 @@ export const App: React.FC = () => {
       setHonorOverrides({});
       setJurnalKasList([]);
       setJurnalKerjaBendahara([]);
+      setSimulasiJtmDrafts([]);
       localStorage.setItem('sim_ops_master_gtk', '[]');
       localStorage.setItem('sim_ops_master_siswa', '[]');
       localStorage.setItem('sim_ops_master_rombel', '[]');
@@ -440,6 +452,10 @@ export const App: React.FC = () => {
       if (Array.isArray(cloudData.jurnalKerjaBendahara)) {
         setJurnalKerjaBendahara(cloudData.jurnalKerjaBendahara);
         localStorage.setItem('simops_jurnal_kerja_bendahara', JSON.stringify(cloudData.jurnalKerjaBendahara));
+      }
+      if (Array.isArray(cloudData.simulasiJtmDrafts)) {
+        setSimulasiJtmDrafts(cloudData.simulasiJtmDrafts);
+        localStorage.setItem('simops_simulasi_jtm', JSON.stringify(cloudData.simulasiJtmDrafts));
       }
       if (cloudData.schoolInfo) {
         setSchoolInfo(cloudData.schoolInfo);
@@ -645,6 +661,7 @@ export const App: React.FC = () => {
           honorOverrides,
           jurnalKasList,
           jurnalKerjaBendahara,
+          simulasiJtmDrafts,
           schoolInfo,
           isCleared: localStorage.getItem('simops_db_cleared') === 'true',
           updatedAt: newTimestamp,
@@ -690,7 +707,7 @@ export const App: React.FC = () => {
         clearTimeout(syncDebounceTimerRef.current);
       }
     };
-  }, [gtkList, siswaList, rombelList, mapelList, journals, activities, transaksiList, paymentOverrides, honorSettings, honorOverrides, jurnalKasList, jurnalKerjaBendahara, schoolInfo]);
+  }, [gtkList, siswaList, rombelList, mapelList, journals, activities, transaksiList, paymentOverrides, honorSettings, honorOverrides, jurnalKasList, jurnalKerjaBendahara, simulasiJtmDrafts, schoolInfo]);
 
   // Modals state
   const [jurnalModalOpen, setJurnalModalOpen] = useState(false);
@@ -726,6 +743,7 @@ export const App: React.FC = () => {
     setHonorOverrides({});
     setJurnalKasList([]);
     setJurnalKerjaBendahara([]);
+    setSimulasiJtmDrafts([]);
     localStorage.setItem('sim_ops_master_gtk', '[]');
     localStorage.setItem('sim_ops_master_siswa', '[]');
     localStorage.setItem('sim_ops_master_rombel', '[]');
@@ -737,6 +755,7 @@ export const App: React.FC = () => {
     localStorage.setItem('simops_honor_overrides', '{}');
     localStorage.setItem('simops_jurnal_kas', '[]');
     localStorage.setItem('simops_jurnal_kerja_bendahara', '[]');
+    localStorage.setItem('simops_simulasi_jtm', '[]');
 
     try {
       setIsCloudSyncing(true);
@@ -754,6 +773,7 @@ export const App: React.FC = () => {
         honorOverrides: {},
         jurnalKasList: [],
         jurnalKerjaBendahara: [],
+        simulasiJtmDrafts: [],
         schoolInfo,
         isCleared: true,
         updatedAt: newTimestamp,
@@ -850,6 +870,7 @@ export const App: React.FC = () => {
       honorOverrides,
       jurnalKasList,
       jurnalKerjaBendahara,
+      simulasiJtmDrafts,
       exportedAt: new Date().toISOString(),
       version: '2.5.0'
     };
@@ -878,6 +899,7 @@ export const App: React.FC = () => {
       if (data.honorOverrides) setHonorOverrides(data.honorOverrides);
       if (Array.isArray(data.jurnalKasList)) setJurnalKasList(data.jurnalKasList);
       if (Array.isArray(data.jurnalKerjaBendahara)) setJurnalKerjaBendahara(data.jurnalKerjaBendahara);
+      if (Array.isArray(data.simulasiJtmDrafts)) setSimulasiJtmDrafts(data.simulasiJtmDrafts);
       if (data.schoolInfo) handleUpdateSchoolInfo(data.schoolInfo);
       showToast("Database berhasil dipulihkan dari file cadangan JSON!");
     }
@@ -905,6 +927,7 @@ export const App: React.FC = () => {
         honorOverrides,
         jurnalKasList,
         jurnalKerjaBendahara,
+        simulasiJtmDrafts,
         schoolInfo,
         isCleared: false,
         updatedAt: new Date().toISOString(),
@@ -1085,6 +1108,12 @@ export const App: React.FC = () => {
         };
 
       // 4. Manajemen Kurikulum
+      case 'simulasi-ai-jtm':
+        return {
+          section: 'Manajemen Kurikulum',
+          title: 'Simulasi AI Beban Kerja & Tugas Tambahan Sertifikasi',
+          subtitle: 'Simulasi cerdas pembagian rombel, JTM, dan ekuivalensi tugas tambahan (Aturan 2025) sebelum diinput ke Data GTK'
+        };
       case 'rombel-dan-kalkulator-jtm':
         return {
           section: 'Manajemen Kurikulum',
@@ -1581,6 +1610,7 @@ export const App: React.FC = () => {
                 schoolInfo={schoolInfo}
                 onShowToast={showToast}
                 onNavigateToJurnal={() => setCurrentPath('input-dan-riwayat-jurnal')}
+                onNavigateToAiSimulator={() => setCurrentPath('simulasi-ai-jtm')}
                 gtkList={gtkList}
                 setGtkList={setGtkList}
                 siswaList={siswaList}
@@ -1594,6 +1624,7 @@ export const App: React.FC = () => {
 
             {/* 3. Manajemen Kurikulum Views */}
             {[
+              'simulasi-ai-jtm',
               'rombel-dan-kalkulator-jtm',
               'distribusi-mengajar',
               'linieritas-sertifikasi'
@@ -1602,6 +1633,30 @@ export const App: React.FC = () => {
                 subType={currentPath as any}
                 onShowToast={showToast}
                 gtkList={gtkList}
+                setGtkList={setGtkList}
+                rombelList={rombelList}
+                mapelList={mapelList}
+                schoolInfo={schoolInfo}
+                simulasiDrafts={simulasiJtmDrafts}
+                onUpdateSimulasiDrafts={(nextDrafts) => {
+                  setSimulasiJtmDrafts(nextDrafts);
+                  try {
+                    localStorage.setItem('simops_simulasi_jtm', JSON.stringify(nextDrafts));
+                  } catch (e) {
+                    console.error(e);
+                  }
+                }}
+                onNavigateToGtk={() => setCurrentPath('data-gtk')}
+                onAddActivity={(title, desc) => {
+                  const newAct: ActivityLog = {
+                    id: `act-${Date.now()}`,
+                    title,
+                    time: 'Baru saja',
+                    description: desc,
+                    dotColor: 'bg-indigo-500'
+                  };
+                  setActivities((prev) => [newAct, ...prev]);
+                }}
               />
             )}
 

@@ -16,6 +16,7 @@ export interface MasterDataViewProps {
   schoolInfo?: SchoolInfo;
   onShowToast: (msg: string) => void;
   onNavigateToJurnal?: () => void;
+  onNavigateToAiSimulator?: () => void;
   gtkList?: GTKItem[];
   setGtkList?: React.Dispatch<React.SetStateAction<GTKItem[]>>;
   siswaList?: SiswaItem[];
@@ -29,6 +30,7 @@ export interface MasterDataViewProps {
 export const MasterDataView: React.FC<MasterDataViewProps> = ({
   subType,
   onShowToast,
+  onNavigateToAiSimulator,
   gtkList: propGtkList,
   setGtkList: propSetGtkList,
   siswaList: propSiswaList,
@@ -482,6 +484,18 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                   Kurang JTM
                 </button>
               </div>
+
+              {onNavigateToAiSimulator && (
+                <button
+                  type="button"
+                  onClick={onNavigateToAiSimulator}
+                  className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-teal-600 hover:from-indigo-500 hover:to-teal-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm"
+                  title="Simulasikan jam & tugas tambahan guru sertifikasi secara AI sebelum diinput ke GTK"
+                >
+                  <span className="material-symbols-outlined text-base">auto_awesome</span>
+                  <span>Simulasi AI Sertifikasi</span>
+                </button>
+              )}
 
               <button
                 type="button"

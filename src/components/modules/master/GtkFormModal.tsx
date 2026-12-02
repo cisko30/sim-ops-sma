@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { GTKItem, DAPODIK_TUGAS_TAMBAHAN_LIST } from '../../../data/modulesData';
+import { getQuickAiDutySuggestions } from '../../../utils/aiJtmSimulator';
 
 interface GtkFormModalProps {
   isOpen: boolean;
@@ -58,6 +59,10 @@ export const GtkFormModal: React.FC<GtkFormModalProps> = ({
   const jtmTatapMuka = Number(formData.jtmTatapMuka) || 0;
   const totalJtm = jtmTatapMuka + jtmTugasTambahan;
   const statusInfoGtk = totalJtm >= 24 ? 'Valid' : 'Belum Valid';
+  const aiQuickSuggestions =
+    totalJtm < 24 && formData.jenisPtk !== 'Tenaga Kependidikan'
+      ? getQuickAiDutySuggestions(jtmTatapMuka, formData.tugasTambahanId || 'none')
+      : [];
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -274,6 +279,30 @@ export const GtkFormModal: React.FC<GtkFormModalProps> = ({
                 </span>
               </div>
             </div>
+
+            {aiQuickSuggestions.length > 0 && (
+              <div className="sm:col-span-2 p-3 rounded-xl bg-indigo-50/80 border border-indigo-200 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold text-indigo-900 flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-sm text-indigo-600">auto_awesome</span>
+                    <span>Rekomendasi AI Penuhi 24+ JP (Kepmendikdasmen 221/P/2025):</span>
+                  </span>
+                  <span className="text-[10px] font-bold text-rose-700">Kurang {24 - totalJtm} JP</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {aiQuickSuggestions.map((sug) => (
+                    <button
+                      key={sug.dutyId}
+                      type="button"
+                      onClick={() => setFormData({ ...formData, tugasTambahanId: sug.dutyId })}
+                      className="px-2.5 py-1 rounded-lg bg-white hover:bg-indigo-600 hover:text-white border border-indigo-200 text-[10.5px] font-semibold text-indigo-950 transition-colors cursor-pointer"
+                    >
+                      + {sug.title.split('(')[0].trim()} (+{sug.jam} JP → {sug.resultingTotal} JP)
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Action Footer */}

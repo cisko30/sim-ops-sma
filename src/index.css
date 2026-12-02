@@ -366,7 +366,8 @@ html.dark #printable-report .bg-surface-container {
   /* Printable Report Container in natural document flow */
   #printable-report,
   #printable-slip-honor,
-  #printable-jurnal-bendahara {
+  #printable-jurnal-bendahara,
+  #printable-ai-simulasi {
     position: static !important;
     display: block !important;
     width: 100% !important;
