@@ -7,9 +7,12 @@ import {
   KategoriPosKeuangan,
   HonorTarifSettings,
   HonorTeacherOverride,
+  JurnalKasEntry,
+  JurnalKerjaBendaharaEntry,
   formatTerbilang
 } from '../../types/finance';
 import { SlipHonorGuruView } from './finance/SlipHonorGuruView';
+import { JurnalBendaharaView } from './finance/JurnalBendaharaView';
 
 // Pemetaan resmi Wali Kelas SMA NU Kaplongan untuk 30 Rombel Kurikulum Merdeka
 export const DEFAULT_WALI_MAP: Record<string, string> = {
@@ -82,7 +85,7 @@ export function sortRombelsNaturally(rombels: string[]): string[] {
 }
 
 interface BendaharaKeuanganViewProps {
-  subType: 'tunggakan-dan-spp' | 'riwayat-kwitansi-bayar' | 'rekap-surat-tunggakan' | 'slip-honor-guru';
+  subType: 'tunggakan-dan-spp' | 'riwayat-kwitansi-bayar' | 'rekap-surat-tunggakan' | 'slip-honor-guru' | 'jurnal-bendahara';
   schoolInfo?: SchoolInfo;
   gtkList?: GTKItem[];
   siswaList?: SiswaItem[];
@@ -91,10 +94,14 @@ interface BendaharaKeuanganViewProps {
   paymentOverrides?: Record<string, Partial<PembayaranItem>>;
   honorSettings?: HonorTarifSettings;
   honorOverrides?: Record<string, Partial<HonorTeacherOverride>>;
+  jurnalKasList?: JurnalKasEntry[];
+  jurnalKerjaBendahara?: JurnalKerjaBendaharaEntry[];
   onUpdateTransaksi?: (items: TransaksiKwitansi[]) => void;
   onUpdateOverrides?: (overrides: Record<string, Partial<PembayaranItem>>) => void;
   onUpdateHonorSettings?: (settings: HonorTarifSettings) => void;
   onUpdateHonorOverrides?: (overrides: Record<string, Partial<HonorTeacherOverride>>) => void;
+  onUpdateJurnalKas?: (items: JurnalKasEntry[]) => void;
+  onUpdateJurnalKerja?: (items: JurnalKerjaBendaharaEntry[]) => void;
   isCloudSyncing?: boolean;
   cloudSyncedAt?: string | null;
   syncEngine?: 'supabase' | 'kv' | 'local';
@@ -132,10 +139,14 @@ export const BendaharaKeuanganView: React.FC<BendaharaKeuanganViewProps> = ({
   paymentOverrides: propPaymentOverrides,
   honorSettings,
   honorOverrides,
+  jurnalKasList,
+  jurnalKerjaBendahara,
   onUpdateTransaksi,
   onUpdateOverrides,
   onUpdateHonorSettings,
   onUpdateHonorOverrides,
+  onUpdateJurnalKas,
+  onUpdateJurnalKerja,
   isCloudSyncing = false,
   cloudSyncedAt,
   syncEngine = 'local',
@@ -890,6 +901,26 @@ export const BendaharaKeuanganView: React.FC<BendaharaKeuanganViewProps> = ({
         honorOverrides={honorOverrides}
         onUpdateHonorSettings={onUpdateHonorSettings}
         onUpdateHonorOverrides={onUpdateHonorOverrides}
+        onShowToast={onShowToast}
+        onAddActivity={onAddActivity}
+        activeRole={activeRole}
+      />
+    );
+  }
+
+  // Mode khusus: Jurnal Bendahara (Buku Kas Umum & Jurnal Kerja Harian Bendahara)
+  if (subType === 'jurnal-bendahara') {
+    return (
+      <JurnalBendaharaView
+        schoolInfo={schoolInfo}
+        gtkList={gtkList}
+        transaksiList={transaksiList}
+        honorSettings={honorSettings}
+        honorOverrides={honorOverrides}
+        jurnalKasList={jurnalKasList}
+        jurnalKerjaBendahara={jurnalKerjaBendahara}
+        onUpdateJurnalKas={onUpdateJurnalKas}
+        onUpdateJurnalKerja={onUpdateJurnalKerja}
         onShowToast={onShowToast}
         onAddActivity={onAddActivity}
         activeRole={activeRole}

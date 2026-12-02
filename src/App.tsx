@@ -48,7 +48,9 @@ import {
   PembayaranItem,
   HonorTarifSettings,
   HonorTeacherOverride,
-  DEFAULT_HONOR_TARIF
+  DEFAULT_HONOR_TARIF,
+  JurnalKasEntry,
+  JurnalKerjaBendaharaEntry
 } from './types/finance';
 
 export const App: React.FC = () => {
@@ -294,6 +296,26 @@ export const App: React.FC = () => {
     }
     return {};
   });
+
+  const [jurnalKasList, setJurnalKasList] = useState<JurnalKasEntry[]>(() => {
+    try {
+      const saved = localStorage.getItem('simops_jurnal_kas');
+      if (saved) return JSON.parse(saved);
+    } catch (e) {
+      console.error(e);
+    }
+    return [];
+  });
+
+  const [jurnalKerjaBendahara, setJurnalKerjaBendahara] = useState<JurnalKerjaBendaharaEntry[]>(() => {
+    try {
+      const saved = localStorage.getItem('simops_jurnal_kerja_bendahara');
+      if (saved) return JSON.parse(saved);
+    } catch (e) {
+      console.error(e);
+    }
+    return [];
+  });
   
   // Cloud Sync state (Supabase PostgreSQL Cloud + Cloudflare Pages KV Fallback)
   const [isCloudSyncing, setIsCloudSyncing] = useState<boolean>(false);
@@ -322,6 +344,8 @@ export const App: React.FC = () => {
       setPaymentOverrides({});
       setHonorSettings(DEFAULT_HONOR_TARIF);
       setHonorOverrides({});
+      setJurnalKasList([]);
+      setJurnalKerjaBendahara([]);
       localStorage.setItem('sim_ops_master_gtk', '[]');
       localStorage.setItem('sim_ops_master_siswa', '[]');
       localStorage.setItem('sim_ops_master_rombel', '[]');
@@ -331,6 +355,8 @@ export const App: React.FC = () => {
       localStorage.setItem('simops_keuangan_transaksi', '[]');
       localStorage.setItem('simops_keuangan_overrides', '{}');
       localStorage.setItem('simops_honor_overrides', '{}');
+      localStorage.setItem('simops_jurnal_kas', '[]');
+      localStorage.setItem('simops_jurnal_kerja_bendahara', '[]');
     } else {
       localStorage.removeItem('simops_db_cleared');
       if (Array.isArray(cloudData.gtkList)) {
@@ -386,6 +412,14 @@ export const App: React.FC = () => {
       if (cloudData.honorOverrides && typeof cloudData.honorOverrides === 'object') {
         setHonorOverrides(cloudData.honorOverrides);
         localStorage.setItem('simops_honor_overrides', JSON.stringify(cloudData.honorOverrides));
+      }
+      if (Array.isArray(cloudData.jurnalKasList)) {
+        setJurnalKasList(cloudData.jurnalKasList);
+        localStorage.setItem('simops_jurnal_kas', JSON.stringify(cloudData.jurnalKasList));
+      }
+      if (Array.isArray(cloudData.jurnalKerjaBendahara)) {
+        setJurnalKerjaBendahara(cloudData.jurnalKerjaBendahara);
+        localStorage.setItem('simops_jurnal_kerja_bendahara', JSON.stringify(cloudData.jurnalKerjaBendahara));
       }
       if (cloudData.schoolInfo) {
         setSchoolInfo(cloudData.schoolInfo);
@@ -589,6 +623,8 @@ export const App: React.FC = () => {
           paymentOverrides,
           honorSettings,
           honorOverrides,
+          jurnalKasList,
+          jurnalKerjaBendahara,
           schoolInfo,
           isCleared: localStorage.getItem('simops_db_cleared') === 'true',
           updatedAt: newTimestamp,
@@ -634,7 +670,7 @@ export const App: React.FC = () => {
         clearTimeout(syncDebounceTimerRef.current);
       }
     };
-  }, [gtkList, siswaList, rombelList, mapelList, journals, activities, transaksiList, paymentOverrides, honorSettings, honorOverrides, schoolInfo]);
+  }, [gtkList, siswaList, rombelList, mapelList, journals, activities, transaksiList, paymentOverrides, honorSettings, honorOverrides, jurnalKasList, jurnalKerjaBendahara, schoolInfo]);
 
   // Modals state
   const [jurnalModalOpen, setJurnalModalOpen] = useState(false);
@@ -668,6 +704,8 @@ export const App: React.FC = () => {
     setTransaksiList([]);
     setPaymentOverrides({});
     setHonorOverrides({});
+    setJurnalKasList([]);
+    setJurnalKerjaBendahara([]);
     localStorage.setItem('sim_ops_master_gtk', '[]');
     localStorage.setItem('sim_ops_master_siswa', '[]');
     localStorage.setItem('sim_ops_master_rombel', '[]');
@@ -677,6 +715,8 @@ export const App: React.FC = () => {
     localStorage.setItem('simops_keuangan_transaksi', '[]');
     localStorage.setItem('simops_keuangan_overrides', '{}');
     localStorage.setItem('simops_honor_overrides', '{}');
+    localStorage.setItem('simops_jurnal_kas', '[]');
+    localStorage.setItem('simops_jurnal_kerja_bendahara', '[]');
 
     try {
       setIsCloudSyncing(true);
@@ -692,6 +732,8 @@ export const App: React.FC = () => {
         paymentOverrides: {},
         honorSettings,
         honorOverrides: {},
+        jurnalKasList: [],
+        jurnalKerjaBendahara: [],
         schoolInfo,
         isCleared: true,
         updatedAt: newTimestamp,
@@ -786,6 +828,8 @@ export const App: React.FC = () => {
       paymentOverrides,
       honorSettings,
       honorOverrides,
+      jurnalKasList,
+      jurnalKerjaBendahara,
       exportedAt: new Date().toISOString(),
       version: '2.5.0'
     };
@@ -812,6 +856,8 @@ export const App: React.FC = () => {
       if (data.paymentOverrides) setPaymentOverrides(data.paymentOverrides);
       if (data.honorSettings) setHonorSettings({ ...DEFAULT_HONOR_TARIF, ...data.honorSettings });
       if (data.honorOverrides) setHonorOverrides(data.honorOverrides);
+      if (Array.isArray(data.jurnalKasList)) setJurnalKasList(data.jurnalKasList);
+      if (Array.isArray(data.jurnalKerjaBendahara)) setJurnalKerjaBendahara(data.jurnalKerjaBendahara);
       if (data.schoolInfo) handleUpdateSchoolInfo(data.schoolInfo);
       showToast("Database berhasil dipulihkan dari file cadangan JSON!");
     }
@@ -837,6 +883,8 @@ export const App: React.FC = () => {
         paymentOverrides,
         honorSettings,
         honorOverrides,
+        jurnalKasList,
+        jurnalKerjaBendahara,
         schoolInfo,
         isCleared: false,
         updatedAt: new Date().toISOString(),
@@ -1089,6 +1137,12 @@ export const App: React.FC = () => {
           title: 'Cetak Slip Honorarium Guru & Tendik',
           subtitle: 'Perhitungan honor JTM & tugas tambahan otomatis, potongan, serta cetak slip A4 & daftar tanda tangan'
         };
+      case 'jurnal-bendahara':
+        return {
+          section: 'Keuangan & Bendahara',
+          title: 'Jurnal Bendahara & Buku Kas Umum (BKU)',
+          subtitle: 'Pembukuan kas masuk/keluar otomatis terhubung SPP & Slip Honor serta Jurnal Kerja Harian Bendahara format A4'
+        };
 
       // 7. E-Arsip & Generator
       case 'e-arsip-digital-dokumen':
@@ -1282,7 +1336,8 @@ export const App: React.FC = () => {
               'tunggakan-dan-spp',
               'riwayat-kwitansi-bayar',
               'rekap-surat-tunggakan',
-              'slip-honor-guru'
+              'slip-honor-guru',
+              'jurnal-bendahara'
             ].includes(currentPath) && (
               <div className="no-print print:hidden mb-4 flex items-center gap-1.5 p-1 rounded-2xl bg-surface-container-lowest border border-surface-container shadow-sm overflow-x-auto">
                 <button
@@ -1325,18 +1380,33 @@ export const App: React.FC = () => {
                 </button>
 
                 {activeRole !== 'Wali Kelas' && (
-                  <button
-                    type="button"
-                    onClick={() => setCurrentPath('slip-honor-guru')}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${
-                      currentPath === 'slip-honor-guru'
-                        ? 'bg-primary text-white shadow-md'
-                        : 'text-on-surface-variant hover:text-primary hover:bg-surface-container-low'
-                    }`}
-                  >
-                    <span className="material-symbols-outlined text-base">request_quote</span>
-                    <span>Cetak Slip Honor Guru</span>
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setCurrentPath('slip-honor-guru')}
+                      className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${
+                        currentPath === 'slip-honor-guru'
+                          ? 'bg-primary text-white shadow-md'
+                          : 'text-on-surface-variant hover:text-primary hover:bg-surface-container-low'
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-base">request_quote</span>
+                      <span>Cetak Slip Honor Guru</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setCurrentPath('jurnal-bendahara')}
+                      className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${
+                        currentPath === 'jurnal-bendahara'
+                          ? 'bg-primary text-white shadow-md'
+                          : 'text-on-surface-variant hover:text-primary hover:bg-surface-container-low'
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-base">menu_book</span>
+                      <span>Jurnal Bendahara</span>
+                    </button>
+                  </>
                 )}
               </div>
             )}
@@ -1586,7 +1656,8 @@ export const App: React.FC = () => {
               'tunggakan-dan-spp',
               'riwayat-kwitansi-bayar',
               'rekap-surat-tunggakan',
-              'slip-honor-guru'
+              'slip-honor-guru',
+              'jurnal-bendahara'
             ].includes(currentPath) && (
               <BendaharaKeuanganView
                 subType={currentPath as any}
@@ -1598,6 +1669,8 @@ export const App: React.FC = () => {
                 paymentOverrides={paymentOverrides}
                 honorSettings={honorSettings}
                 honorOverrides={honorOverrides}
+                jurnalKasList={jurnalKasList}
+                jurnalKerjaBendahara={jurnalKerjaBendahara}
                 activeRole={activeRole}
                 onUpdateTransaksi={(newList) => {
                   setTransaksiList(newList);
@@ -1627,6 +1700,22 @@ export const App: React.FC = () => {
                   setHonorOverrides(newHonorOverrides);
                   try {
                     localStorage.setItem('simops_honor_overrides', JSON.stringify(newHonorOverrides));
+                  } catch (e) {
+                    console.error(e);
+                  }
+                }}
+                onUpdateJurnalKas={(newKas) => {
+                  setJurnalKasList(newKas);
+                  try {
+                    localStorage.setItem('simops_jurnal_kas', JSON.stringify(newKas));
+                  } catch (e) {
+                    console.error(e);
+                  }
+                }}
+                onUpdateJurnalKerja={(newKerja) => {
+                  setJurnalKerjaBendahara(newKerja);
+                  try {
+                    localStorage.setItem('simops_jurnal_kerja_bendahara', JSON.stringify(newKerja));
                   } catch (e) {
                     console.error(e);
                   }

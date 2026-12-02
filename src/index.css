@@ -256,7 +256,9 @@ html.dark .shadow-md {
 #printable-report,
 html.dark #printable-report,
 #printable-slip-honor,
-html.dark #printable-slip-honor {
+html.dark #printable-slip-honor,
+#printable-jurnal-bendahara,
+html.dark #printable-jurnal-bendahara {
   background-color: #ffffff !important;
   color: #000000 !important;
 }
@@ -363,7 +365,8 @@ html.dark #printable-report .bg-surface-container {
 
   /* Printable Report Container in natural document flow */
   #printable-report,
-  #printable-slip-honor {
+  #printable-slip-honor,
+  #printable-jurnal-bendahara {
     position: static !important;
     display: block !important;
     width: 100% !important;
@@ -375,6 +378,10 @@ html.dark #printable-report .bg-surface-container {
     background: #ffffff !important;
     color: #000000 !important;
     overflow: visible !important;
+  }
+
+  #printable-jurnal-bendahara table {
+    table-layout: auto !important;
   }
 
   .honor-slip-card {

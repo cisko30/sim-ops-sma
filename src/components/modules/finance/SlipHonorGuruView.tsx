@@ -5,7 +5,8 @@ import {
   HonorTarifSettings,
   HonorTeacherOverride,
   DEFAULT_HONOR_TARIF,
-  formatTerbilang
+  formatTerbilang,
+  computeSingleHonorTotals
 } from '../../../types/finance';
 
 export interface HonorSlipItem {
@@ -70,40 +71,14 @@ function getPeriodCode(periode: string): string {
   return `${yr}${mCode}`;
 }
 
-function resolveDefaultJabatan(gtk: GTKItem, tarif: HonorTarifSettings): { label: string; amount: number } {
-  const tId = (gtk.tugasTambahanId || '').toLowerCase();
-  const tDesc = (gtk.tugasTambahan || '').toLowerCase();
-  const jenis = (gtk.jenisPtk || '').toLowerCase();
-
-  if (tId === 'kepala_sekolah' || jenis.includes('kepala sekolah')) {
-    return { label: 'Tunjangan Kepala Sekolah', amount: tarif.tunjanganKepsek };
-  }
-  if (tId === 'operator_sekolah' || jenis.includes('tenaga kependidikan')) {
-    return { label: 'Honor Pokok Operator & Tendik', amount: tarif.tunjanganOperator };
-  }
-  if (tId.startsWith('waka_') || tDesc.includes('wakil kepala')) {
-    return { label: 'Tunjangan Wakil Kepala Sekolah (12 JP)', amount: tarif.tunjanganWaka };
-  }
-  if (tId === 'kepala_lab' || tId === 'kepala_perpus' || tDesc.includes('kepala lab') || tDesc.includes('kepala perpus')) {
-    return { label: 'Tunjangan Kepala Lab / Perpustakaan (12 JP)', amount: tarif.tunjanganKepalaLabPerpus };
-  }
-  if (tId === 'wali_kelas' || tDesc.includes('wali kelas')) {
-    return { label: 'Tunjangan Wali Kelas (2 JP)', amount: tarif.tunjanganWaliKelas };
-  }
-  if ((gtk.jtmTugasTambahan || 0) > 0 && !tDesc.includes('tidak ada')) {
-    return { label: 'Tunjangan Tugas Tambahan', amount: tarif.tunjanganPembinaOsisEkskul };
-  }
-  return { label: 'Tunjangan Jabatan / Tugas Tambahan', amount: 0 };
-}
-
-function formatRupiah(val: number): string {
+export function formatRupiah(val: number): string {
   return `Rp ${Math.round(val).toLocaleString('id-ID')}`;
 }
 
 /**
  * Kop Surat Resmi SMA NU Kaplongan untuk Dokumen Slip & Rekap Keuangan
  */
-const KopSuratSlip: React.FC<{ schoolInfo?: SchoolInfo; compact?: boolean }> = ({ schoolInfo, compact = false }) => {
+export const KopSuratSlip: React.FC<{ schoolInfo?: SchoolInfo; compact?: boolean }> = ({ schoolInfo, compact = false }) => {
   const institution = schoolInfo?.institution || "Lembaga Pendidikan Ma'arif Nahdlatul Ulama";
   const schoolName = schoolInfo?.schoolName || 'SMA NU KAPLONGAN';
   const subdistrict = schoolInfo?.subdistrict || 'Karangampel Kabupaten Indramayu';
@@ -386,47 +361,13 @@ export const SlipHonorGuruView: React.FC<SlipHonorGuruViewProps> = ({
     const pCode = getPeriodCode(selectedPeriode);
     return gtkList.map((gtk, idx) => {
       const ov = honorOverrides[overrideKey(selectedPeriode, gtk.id)] || {};
-      const defaultJab = resolveDefaultJabatan(gtk, tarif);
-      const jtmDibayar = ov.jtmDibayar !== undefined ? ov.jtmDibayar : (Number(gtk.jtmTatapMuka) || 0);
-      const jumlahHadir = ov.jumlahHadir !== undefined ? ov.jumlahHadir : tarif.hariEfektifDefault;
-
-      const honorMengajar = ov.honorMengajarCustom !== undefined
-        ? ov.honorMengajarCustom
-        : jtmDibayar * tarif.honorPerJtm;
-      const tunjanganJabatan = ov.tunjanganJabatan !== undefined
-        ? ov.tunjanganJabatan
-        : defaultJab.amount;
-      const tunjanganYayasan = ov.tunjanganYayasan !== undefined
-        ? ov.tunjanganYayasan
-        : (gtk.statusKepegawaian === 'GTY' ? tarif.tunjanganYayasanGty : 0);
-      const uangTransport = jumlahHadir * tarif.transportPerHadir;
-      const insentifTambahan = ov.tunjanganKinerjaBonus || 0;
-      const totalPenerimaan = honorMengajar + tunjanganJabatan + tunjanganYayasan + uangTransport + insentifTambahan;
-
-      const potonganAbsensi = ov.potonganAbsensi || 0;
-      const potonganKoperasi = ov.potonganKoperasi || 0;
-      const potonganBpjsLain = ov.potonganBpjsLain || 0;
-      const totalPotongan = potonganAbsensi + potonganKoperasi + potonganBpjsLain;
-      const honorBersih = Math.max(0, totalPenerimaan - totalPotongan);
+      const totals = computeSingleHonorTotals(gtk, tarif, ov);
 
       return {
         gtk,
         periode: selectedPeriode,
         nomorSlip: `SLIP/${pCode}/${String(idx + 1).padStart(3, '0')}`,
-        jtmDibayar,
-        jumlahHadir,
-        jabatanLabel: defaultJab.label,
-        honorMengajar,
-        tunjanganJabatan,
-        tunjanganYayasan,
-        uangTransport,
-        insentifTambahan,
-        totalPenerimaan,
-        potonganAbsensi,
-        potonganKoperasi,
-        potonganBpjsLain,
-        totalPotongan,
-        honorBersih,
+        ...totals,
         statusBayar: ov.statusBayar || 'Belum Dibayar',
         metodeBayar: ov.metodeBayar || 'Tunai Kas Sekolah',
         tanggalBayar: ov.tanggalBayar || '-',

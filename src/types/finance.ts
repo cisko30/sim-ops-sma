@@ -157,3 +157,142 @@ export function formatTerbilang(n: number): string {
 
   return convert(num).replace(/\s+/g, ' ').trim();
 }
+
+export const KATEGORI_JURNAL_KAS_MASUK = [
+  'Syahriyah / SPP & Daftar Ulang',
+  'Dana BOS / Pemerintah',
+  'Bantuan Yayasan / Komite',
+  'Penerimaan Lainnya'
+] as const;
+
+export const KATEGORI_JURNAL_KAS_KELUAR = [
+  'Honorarium Guru & Tendik',
+  'Operasional & ATK Kantor',
+  'Listrik, Air & Internet',
+  'Sarpras & Pemeliharaan',
+  'Kegiatan Siswa / TKA & ABM',
+  'Belanja Lainnya'
+] as const;
+
+export const KATEGORI_KERJA_BENDAHARA = [
+  'Penerimaan SPP & Syahriyah',
+  'Penggajian & Slip Honor GTK',
+  'Pengelolaan BOS / ARKAS',
+  'Pembukuan BKU & Pajak',
+  'Penyusunan SPJ Keuangan',
+  'Rekonsiliasi Bank & PIP',
+  'Koordinasi Komite & Wali Kelas',
+  'Lainnya'
+] as const;
+
+export interface JurnalKasEntry {
+  id: string;
+  tanggal: string; // YYYY-MM-DD
+  nomorBukti: string;
+  jenis: 'Pemasukan' | 'Pengeluaran';
+  kategori: string;
+  uraian: string;
+  nominal: number;
+  metode: 'Tunai Kas' | 'Rekening Bank BNI' | 'Rekening BOS';
+  penanggungJawab: string;
+  catatan?: string;
+}
+
+export interface JurnalKerjaBendaharaEntry {
+  id: string;
+  tanggal: string; // YYYY-MM-DD
+  startTime: string; // HH:mm
+  endTime: string; // HH:mm
+  durationMinutes: number;
+  kategori: string;
+  judulKegiatan: string;
+  uraian: string;
+  hasilOutput: string;
+  kendala?: string;
+  status: 'Selesai' | 'Dalam Proses';
+}
+
+export function resolveHonorJabatan(
+  jenisPtk: string,
+  tugasTambahanId: string | undefined,
+  tugasTambahan: string | undefined,
+  jtmTugasTambahan: number | undefined,
+  tarif: HonorTarifSettings
+): { label: string; amount: number } {
+  const tId = (tugasTambahanId || '').toLowerCase();
+  const tDesc = (tugasTambahan || '').toLowerCase();
+  const jenis = (jenisPtk || '').toLowerCase();
+
+  if (tId === 'kepala_sekolah' || jenis.includes('kepala sekolah')) {
+    return { label: 'Tunjangan Kepala Sekolah', amount: tarif.tunjanganKepsek };
+  }
+  if (tId === 'operator_sekolah' || jenis.includes('tenaga kependidikan')) {
+    return { label: 'Honor Pokok Operator & Tendik', amount: tarif.tunjanganOperator };
+  }
+  if (tId.startsWith('waka_') || tDesc.includes('wakil kepala')) {
+    return { label: 'Tunjangan Wakil Kepala Sekolah (12 JP)', amount: tarif.tunjanganWaka };
+  }
+  if (tId === 'kepala_lab' || tId === 'kepala_perpus' || tDesc.includes('kepala lab') || tDesc.includes('kepala perpus')) {
+    return { label: 'Tunjangan Kepala Lab / Perpustakaan (12 JP)', amount: tarif.tunjanganKepalaLabPerpus };
+  }
+  if (tId === 'wali_kelas' || tDesc.includes('wali kelas')) {
+    return { label: 'Tunjangan Wali Kelas (2 JP)', amount: tarif.tunjanganWaliKelas };
+  }
+  if ((jtmTugasTambahan || 0) > 0 && !tDesc.includes('tidak ada')) {
+    return { label: 'Tunjangan Tugas Tambahan', amount: tarif.tunjanganPembinaOsisEkskul };
+  }
+  return { label: 'Tunjangan Jabatan / Tugas Tambahan', amount: 0 };
+}
+
+export function computeSingleHonorTotals(
+  gtk: {
+    jtmTatapMuka: number;
+    jtmTugasTambahan?: number;
+    jenisPtk: string;
+    statusKepegawaian: string;
+    tugasTambahanId?: string;
+    tugasTambahan?: string;
+  },
+  tarif: HonorTarifSettings,
+  ov: Partial<HonorTeacherOverride> = {}
+) {
+  const defaultJab = resolveHonorJabatan(
+    gtk.jenisPtk,
+    gtk.tugasTambahanId,
+    gtk.tugasTambahan,
+    gtk.jtmTugasTambahan,
+    tarif
+  );
+  const jtmDibayar = ov.jtmDibayar !== undefined ? ov.jtmDibayar : (Number(gtk.jtmTatapMuka) || 0);
+  const jumlahHadir = ov.jumlahHadir !== undefined ? ov.jumlahHadir : tarif.hariEfektifDefault;
+  const honorMengajar = ov.honorMengajarCustom !== undefined ? ov.honorMengajarCustom : jtmDibayar * tarif.honorPerJtm;
+  const tunjanganJabatan = ov.tunjanganJabatan !== undefined ? ov.tunjanganJabatan : defaultJab.amount;
+  const tunjanganYayasan =
+    ov.tunjanganYayasan !== undefined ? ov.tunjanganYayasan : (gtk.statusKepegawaian === 'GTY' ? tarif.tunjanganYayasanGty : 0);
+  const uangTransport = jumlahHadir * tarif.transportPerHadir;
+  const insentifTambahan = ov.tunjanganKinerjaBonus || 0;
+  const totalPenerimaan = honorMengajar + tunjanganJabatan + tunjanganYayasan + uangTransport + insentifTambahan;
+
+  const potonganAbsensi = ov.potonganAbsensi || 0;
+  const potonganKoperasi = ov.potonganKoperasi || 0;
+  const potonganBpjsLain = ov.potonganBpjsLain || 0;
+  const totalPotongan = potonganAbsensi + potonganKoperasi + potonganBpjsLain;
+  const honorBersih = Math.max(0, totalPenerimaan - totalPotongan);
+
+  return {
+    jabatanLabel: defaultJab.label,
+    jtmDibayar,
+    jumlahHadir,
+    honorMengajar,
+    tunjanganJabatan,
+    tunjanganYayasan,
+    uangTransport,
+    insentifTambahan,
+    totalPenerimaan,
+    potonganAbsensi,
+    potonganKoperasi,
+    potonganBpjsLain,
+    totalPotongan,
+    honorBersih
+  };
+}

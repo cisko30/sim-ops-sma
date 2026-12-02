@@ -91,6 +91,7 @@ const NAV_SECTIONS: NavSection[] = [
       { name: 'Riwayat Kwitansi & Bayar', path: 'riwayat-kwitansi-bayar', icon: 'receipt_long' },
       { name: 'Rekap & Surat Tunggakan', path: 'rekap-surat-tunggakan', icon: 'summarize' },
       { name: 'Cetak Slip Honor Guru', path: 'slip-honor-guru', icon: 'request_quote' },
+      { name: 'Jurnal Bendahara', path: 'jurnal-bendahara', icon: 'menu_book' },
     ]
   },
   {
@@ -229,7 +230,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <nav className="flex-1 px-2.5 py-3 space-y-1 overflow-y-auto overflow-x-hidden [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-300 dark:[&::-webkit-scrollbar-thumb]:bg-slate-700/80 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-slate-400 dark:hover:[&::-webkit-scrollbar-thumb]:bg-slate-600">
             {NAV_SECTIONS.map((section) => {
               const visibleItems = section.items.filter(
-                (item) => !(activeRole === 'Wali Kelas' && item.path === 'slip-honor-guru')
+                (item) => !(activeRole === 'Wali Kelas' && ['slip-honor-guru', 'jurnal-bendahara'].includes(item.path))
               );
               const isSectionOpen = !!openSections[section.title];
               const hasActiveChild = visibleItems.some((item) => item.path === currentPath);

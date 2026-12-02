@@ -8,7 +8,14 @@ import { SchoolInfo } from '../types';
 import { GTKItem, SiswaItem, RombelItem, MapelItem } from '../data/modulesData';
 import { DailyJournal } from '../types/journal';
 import { ActivityLog } from '../types';
-import { TransaksiKwitansi, PembayaranItem, HonorTarifSettings, HonorTeacherOverride } from '../types/finance';
+import {
+  TransaksiKwitansi,
+  PembayaranItem,
+  HonorTarifSettings,
+  HonorTeacherOverride,
+  JurnalKasEntry,
+  JurnalKerjaBendaharaEntry
+} from '../types/finance';
 
 export interface SupabaseConfig {
   url: string;
@@ -27,6 +34,8 @@ export interface SupabaseSyncPayload {
   paymentOverrides?: Record<string, Partial<PembayaranItem>>;
   honorSettings?: HonorTarifSettings;
   honorOverrides?: Record<string, Partial<HonorTeacherOverride>>;
+  jurnalKasList?: JurnalKasEntry[];
+  jurnalKerjaBendahara?: JurnalKerjaBendaharaEntry[];
   schoolInfo: SchoolInfo;
   isCleared: boolean;
   version: string;
