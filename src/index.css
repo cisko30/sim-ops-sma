@@ -487,10 +487,9 @@ html.dark #printable-report .bg-surface-container {
   }
 
   /* Signatures block stay together and never get sliced */
+  .doc-signature-block,
   .print-signatures,
-  #printable-report > div:last-child {
-    display: grid !important;
-    grid-template-columns: 1fr 1fr !important;
+  .slip-signatures {
     margin-top: 18px !important;
     padding-top: 12px !important;
     page-break-inside: avoid !important;

@@ -9,6 +9,11 @@ import {
   computeSingleHonorTotals,
   resolveBendaharaIdentity
 } from '../../../types/finance';
+import {
+  DocumentSignatureBlock,
+  SignatureFormatMode,
+  SignatureFormatSelector
+} from '../../common/DocumentSignatureBlock';
 
 export interface HonorSlipItem {
   gtk: GTKItem;
@@ -126,7 +131,8 @@ const SlipHonorCard: React.FC<{
   tarif: HonorTarifSettings;
   tanggalCetak: string;
   compact?: boolean;
-}> = ({ item, schoolInfo, tarif, tanggalCetak, compact = false }) => {
+  sigMode?: SignatureFormatMode;
+}> = ({ item, schoolInfo, tarif, tanggalCetak, compact = false, sigMode = 'bendahara_kepsek' }) => {
   const bendaharaIdentity = resolveBendaharaIdentity(tarif, schoolInfo);
   const principalName = schoolInfo?.principalName || 'Drs. H. Toufik Zaenal Mustofa, M.Pd.I';
 
@@ -292,28 +298,36 @@ const SlipHonorCard: React.FC<{
       </div>
 
       {/* Signatures */}
-      <div className={`slip-signatures grid grid-cols-3 gap-3 text-center border-t border-slate-300 ${compact ? 'pt-2 text-[9px]' : 'pt-3 text-[11px]'}`}>
+      <div
+        className={`slip-signatures grid ${
+          sigMode === 'bendahara_kepsek' ? 'grid-cols-3' : 'grid-cols-2'
+        } gap-3 text-center border-t border-slate-300 ${compact ? 'pt-2 text-[9px]' : 'pt-3 text-[11px]'}`}
+      >
         <div>
           <div className="text-slate-600">Penerima Honor,</div>
           <div className={compact ? 'h-9' : 'h-12'}></div>
           <div className="font-bold underline text-slate-900 truncate">{item.gtk.nama}</div>
           <div className="text-[8.5px] text-slate-500">NIP/NUPTK: {item.gtk.nipNuptk || '-'}</div>
         </div>
-        <div>
-          <div className="text-slate-600">Mengetahui,</div>
-          <div className="font-semibold text-slate-800">Kepala SMA NU Kaplongan</div>
-          <div className={compact ? 'h-6' : 'h-9'}></div>
-          <div className="font-bold underline text-slate-900 truncate">{principalName}</div>
-        </div>
-        <div>
-          <div className="text-slate-600">Kaplongan, {tanggalCetak}</div>
-          <div className="font-semibold text-slate-800">Bendahara Sekolah</div>
-          <div className={compact ? 'h-6' : 'h-9'}></div>
-          <div className="font-bold underline text-slate-900 truncate">{bendaharaIdentity.name}</div>
-          {bendaharaIdentity.nip && bendaharaIdentity.nip !== '-' && (
-            <div className="text-[8.5px] text-slate-500">NIP: {bendaharaIdentity.nip}</div>
-          )}
-        </div>
+        {sigMode !== 'bendahara_only' && (
+          <div>
+            <div className="text-slate-600">Mengetahui,</div>
+            <div className="font-semibold text-slate-800">Kepala SMA NU Kaplongan</div>
+            <div className={compact ? 'h-6' : 'h-9'}></div>
+            <div className="font-bold underline text-slate-900 truncate">{principalName}</div>
+          </div>
+        )}
+        {sigMode !== 'kepsek_only' && (
+          <div>
+            <div className="text-slate-600">Kaplongan, {tanggalCetak}</div>
+            <div className="font-semibold text-slate-800">Bendahara Sekolah</div>
+            <div className={compact ? 'h-6' : 'h-9'}></div>
+            <div className="font-bold underline text-slate-900 truncate">{bendaharaIdentity.name}</div>
+            {bendaharaIdentity.nip && bendaharaIdentity.nip !== '-' && (
+              <div className="text-[8.5px] text-slate-500">NIP: {bendaharaIdentity.nip}</div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -342,6 +356,7 @@ export const SlipHonorGuruView: React.FC<SlipHonorGuruViewProps> = ({
   // Preview / Print mode: null (manage table), 'single' (1 guru), 'batch' (all filtered slips), 'rekap' (A4 table)
   const [printMode, setPrintMode] = useState<'single' | 'batch' | 'rekap' | null>(null);
   const [activeSlipGtkId, setActiveSlipGtkId] = useState<string | null>(null);
+  const [sigMode, setSigMode] = useState<SignatureFormatMode>('bendahara_kepsek');
 
   // Modals: Tariff Config & Edit Single Guru Honor
   const [isTarifModalOpen, setIsTarifModalOpen] = useState(false);
@@ -638,14 +653,23 @@ export const SlipHonorGuruView: React.FC<SlipHonorGuruViewProps> = ({
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm cursor-pointer shrink-0"
-          >
-            <span className="material-symbols-outlined text-base">print</span>
-            <span>Cetak / Simpan PDF (A4)</span>
-          </button>
+          <div className="flex items-center gap-2 flex-wrap">
+            <SignatureFormatSelector
+              value={sigMode}
+              onChange={setSigMode}
+              allowedModes={['bendahara_kepsek', 'bendahara_only', 'kepsek_only']}
+              compact
+            />
+
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm cursor-pointer shrink-0"
+            >
+              <span className="material-symbols-outlined text-base">print</span>
+              <span>Cetak / Simpan PDF (A4)</span>
+            </button>
+          </div>
         </div>
 
         {/* Printable Sheet Container */}
@@ -658,6 +682,7 @@ export const SlipHonorGuruView: React.FC<SlipHonorGuruViewProps> = ({
                 schoolInfo={schoolInfo}
                 tarif={tarif}
                 tanggalCetak={tanggalCetak}
+                sigMode={sigMode}
               />
             </div>
           )}
@@ -683,6 +708,7 @@ export const SlipHonorGuruView: React.FC<SlipHonorGuruViewProps> = ({
                         tarif={tarif}
                         tanggalCetak={tanggalCetak}
                         compact
+                        sigMode={sigMode}
                       />
 
                       {pair[1] && (
@@ -699,6 +725,7 @@ export const SlipHonorGuruView: React.FC<SlipHonorGuruViewProps> = ({
                             tarif={tarif}
                             tanggalCetak={tanggalCetak}
                             compact
+                            sigMode={sigMode}
                           />
                         </>
                       )}
@@ -788,22 +815,13 @@ export const SlipHonorGuruView: React.FC<SlipHonorGuruViewProps> = ({
                 </table>
               </div>
 
-              <div className="slip-signatures grid grid-cols-2 gap-8 pt-6 mt-4 text-center text-xs">
-                <div>
-                  <div>Mengetahui &amp; Menyetujui,</div>
-                  <div className="font-bold">Kepala SMA NU Kaplongan</div>
-                  <div className="h-16"></div>
-                  <div className="font-black underline uppercase">{schoolInfo?.principalName || 'Drs. H. Toufik Zaenal Mustofa, M.Pd.I'}</div>
-                  <div className="text-[10px]">NIP. {schoolInfo?.principalNip || '-'}</div>
-                </div>
-                <div>
-                  <div>Kaplongan, {tanggalCetak}</div>
-                  <div className="font-bold">Bendahara Sekolah</div>
-                  <div className="h-16"></div>
-                  <div className="font-black underline uppercase">{bendaharaIdentity.name}</div>
-                  <div className="text-[10px]">NIP. {bendaharaIdentity.nip}</div>
-                </div>
-              </div>
+              <DocumentSignatureBlock
+                mode={sigMode}
+                schoolInfo={schoolInfo}
+                honorSettings={tarif}
+                dateText={tanggalCetak}
+                className="slip-signatures"
+              />
             </div>
           )}
         </div>

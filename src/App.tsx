@@ -1563,6 +1563,7 @@ export const App: React.FC = () => {
               <JournalReportReviewView
                 journals={journals}
                 schoolInfo={schoolInfo}
+                honorSettings={honorSettings}
                 activeRole={activeRole}
                 onNavigateToProfile={() => setCurrentPath('profil-sekolah')}
                 onShowToast={showToast}

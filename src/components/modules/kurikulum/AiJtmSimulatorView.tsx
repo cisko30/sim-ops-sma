@@ -18,6 +18,11 @@ import {
   fetchOptionalGeminiInsight
 } from '../../../utils/aiJtmSimulator';
 import { KopSuratSlip } from '../finance/SlipHonorGuruView';
+import {
+  DocumentSignatureBlock,
+  SignatureFormatMode,
+  SignatureFormatSelector
+} from '../../common/DocumentSignatureBlock';
 
 interface AiJtmSimulatorViewProps {
   schoolInfo?: SchoolInfo;
@@ -112,6 +117,7 @@ export const AiJtmSimulatorView: React.FC<AiJtmSimulatorViewProps> = ({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [expandedRowId, setExpandedRowId] = useState<string | null>(null);
   const [isPrintPreview, setIsPrintPreview] = useState<boolean>(false);
+  const [sigMode, setSigMode] = useState<SignatureFormatMode>('ops_kepsek');
 
   // Modal: Tambah Calon Guru (Pra-GTK)
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
@@ -470,14 +476,23 @@ export const AiJtmSimulatorView: React.FC<AiJtmSimulatorViewProps> = ({
             <span>Kembali ke Simulator AI</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-2 shadow-sm cursor-pointer"
-          >
-            <span className="material-symbols-outlined text-base">print</span>
-            <span>Cetak / Simpan PDF (A4)</span>
-          </button>
+          <div className="flex items-center gap-2 flex-wrap">
+            <SignatureFormatSelector
+              value={sigMode}
+              onChange={setSigMode}
+              allowedModes={['ops_kepsek', 'kepsek_only', 'bendahara_kepsek', 'ops_bendahara_kepsek']}
+              compact
+            />
+
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-2 shadow-sm cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-base">print</span>
+              <span>Cetak / Simpan PDF (A4)</span>
+            </button>
+          </div>
         </div>
 
         <div
@@ -563,26 +578,13 @@ export const AiJtmSimulatorView: React.FC<AiJtmSimulatorViewProps> = ({
             </tbody>
           </table>
 
-          <div className="slip-signatures grid grid-cols-2 gap-8 pt-6 mt-5 border-t border-slate-400 text-center text-xs">
-            <div>
-              <div>Mengetahui &amp; Mengesahkan,</div>
-              <div className="font-bold">Kepala SMA NU Kaplongan</div>
-              <div className="h-16"></div>
-              <div className="font-black underline uppercase">
-                {schoolInfo?.principalName || 'Drs. H. Toufik Zaenal Mustofa, M.Pd.I'}
-              </div>
-              <div className="text-[10px]">NIP. {schoolInfo?.principalNip || '-'}</div>
-            </div>
-            <div>
-              <div>Kaplongan, {tanggalCetak}</div>
-              <div className="font-bold">Wakil Kepala Bid. Kurikulum / Operator</div>
-              <div className="h-16"></div>
-              <div className="font-black underline uppercase">
-                {schoolInfo?.operatorName || 'Bagas Pratama, S.Kom'}
-              </div>
-              <div className="text-[10px]">NIP. {schoolInfo?.operatorNip || '-'}</div>
-            </div>
-          </div>
+          <DocumentSignatureBlock
+            mode={sigMode}
+            schoolInfo={schoolInfo}
+            dateText={tanggalCetak}
+            operatorRoleLabel="Wakil Kepala Bid. Kurikulum / Operator"
+            className="slip-signatures"
+          />
         </div>
       </div>
     );

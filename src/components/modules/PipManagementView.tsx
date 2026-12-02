@@ -1,7 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { MOCK_SISWA_LIST, SiswaItem } from '../../data/modulesData';
 import { PIP_STEPS } from '../../data/mockData';
 import { SchoolInfo } from '../../types';
+import {
+  DocumentSignatureBlock,
+  SignatureFormatMode,
+  SignatureFormatSelector
+} from '../common/DocumentSignatureBlock';
 
 interface PipManagementViewProps {
   subType: 'manajemen-pip' | 'surat-dan-kuasa-kolektif';
@@ -16,6 +21,7 @@ export const PipManagementView: React.FC<PipManagementViewProps> = ({
   siswaList = MOCK_SISWA_LIST,
   onShowToast
 }) => {
+  const [sigMode, setSigMode] = useState<SignatureFormatMode>('ops_kepsek');
   const pipStudents = siswaList.filter((s) => s.pipStatus !== 'Bukan Penerima');
 
   const handlePrintKuasa = () => {
@@ -140,14 +146,22 @@ export const PipManagementView: React.FC<PipManagementViewProps> = ({
                 Format kedinasan penarikan dana bantuan PIP ke Bank BNI Cabang Pembantu Karangampel
               </p>
             </div>
-            <button
-              type="button"
-              onClick={handlePrintKuasa}
-              className="px-5 py-2.5 rounded-xl bg-primary text-white font-bold text-xs hover:bg-primary-container shadow-sm flex items-center gap-2 cursor-pointer"
-            >
-              <span className="material-symbols-outlined text-base">print</span>
-              <span>Cetak Surat Kuasa Resmi</span>
-            </button>
+            <div className="flex items-center gap-2 flex-wrap">
+              <SignatureFormatSelector
+                value={sigMode}
+                onChange={setSigMode}
+                allowedModes={['ops_kepsek', 'kepsek_only']}
+                compact
+              />
+              <button
+                type="button"
+                onClick={handlePrintKuasa}
+                className="px-5 py-2.5 rounded-xl bg-primary text-white font-bold text-xs hover:bg-primary-container shadow-sm flex items-center gap-2 cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-base">print</span>
+                <span>Cetak Surat Kuasa Resmi</span>
+              </button>
+            </div>
           </div>
 
           {/* Printable Letter Preview */}
@@ -212,22 +226,14 @@ export const PipManagementView: React.FC<PipManagementViewProps> = ({
             </div>
 
             {/* Signatures */}
-            <div className="mt-12 pt-6 grid grid-cols-2 gap-8 text-xs text-center">
-              <div>
-                <p>Penerima Kuasa (Operator),</p>
-                <div className="h-20 my-1"></div>
-                <p className="font-bold underline">{schoolInfo?.operatorName || "Bagas Pratama, S.Kom"}</p>
-                <p className="text-[11px]">NIP. {schoolInfo?.operatorNip || "199104152020121008"}</p>
-              </div>
-
-              <div>
-                <p>Indramayu, 12 November 2026</p>
-                <p>Pemberi Kuasa (Kepala Sekolah),</p>
-                <div className="h-20 my-1"></div>
-                <p className="font-bold underline">{schoolInfo?.principalName || "Drs. H. Toufik Zaenal Mustofa, M.Pd.I"}</p>
-                <p className="text-[11px]">Kepala SMA NU Kaplongan</p>
-              </div>
-            </div>
+            <DocumentSignatureBlock
+              mode={sigMode}
+              schoolInfo={schoolInfo}
+              dateText="12 November 2026"
+              cityName="Indramayu"
+              operatorRoleLabel="Penerima Kuasa (Operator)"
+              className="!mt-10 !pt-5 border-slate-300"
+            />
           </div>
         </div>
       )}

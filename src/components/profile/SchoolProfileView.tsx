@@ -1,6 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { SchoolInfo } from '../../types';
 import { SCHOOL_INFO as DEFAULT_SCHOOL_INFO } from '../../data/mockData';
+import {
+  DocumentSignatureBlock,
+  SIGNATURE_FORMAT_OPTIONS,
+  SignatureFormatMode
+} from '../common/DocumentSignatureBlock';
 
 interface SchoolProfileViewProps {
   schoolInfo: SchoolInfo;
@@ -17,6 +22,7 @@ export const SchoolProfileView: React.FC<SchoolProfileViewProps> = ({
 }) => {
   const [formData, setFormData] = useState<SchoolInfo>({ ...schoolInfo });
   const [isSaved, setIsSaved] = useState(false);
+  const [previewSigMode, setPreviewSigMode] = useState<SignatureFormatMode>('kepsek_only');
 
   useEffect(() => {
     setFormData({ ...schoolInfo });
@@ -453,49 +459,49 @@ export const SchoolProfileView: React.FC<SchoolProfileViewProps> = ({
               <div className="w-full border-b border-black mt-[1.5px]"></div>
             </div>
 
-            {/* Official Signatures Footer Preview */}
-            <div className="p-4 bg-white rounded-xl border border-surface-container shadow-inner text-center">
-              <h5 className="text-[11px] font-bold text-primary uppercase tracking-wider mb-3">
-                Format Tanda Tangan Dokumen
-              </h5>
-
-              <div className="grid grid-cols-2 gap-4 text-[10px]">
-                {/* Operator Signature */}
-                <div className="flex flex-col items-center">
-                  <div className="h-9 flex flex-col justify-start items-center">
-                    <p className="text-black font-medium leading-tight">Petugas Pelaksana,</p>
-                    <p className="text-gray-600 leading-tight">Operator Sekolah (OPS)</p>
-                  </div>
-                  <div className="h-14 my-1"></div>
-                  <div className="flex flex-col items-center">
-                    <p className="font-bold underline text-black">{formData.operatorName}</p>
-                    <p className="text-gray-600 text-[9px] mt-0.5">NIP/NUPTK: {formData.operatorNip || '-'}</p>
-                  </div>
+            {/* Official Signatures Footer Preview (Sesuai Kebutuhan Dokumen) */}
+            <div className="p-4 bg-white rounded-xl border border-surface-container shadow-inner space-y-3">
+              <div className="flex flex-col gap-2 text-center">
+                <h5 className="text-[11px] font-bold text-primary uppercase tracking-wider">
+                  Format Tanda Tangan Dokumen (Sesuai Kebutuhan Berkas)
+                </h5>
+                <div className="flex flex-wrap justify-center gap-1">
+                  {[
+                    'kepsek_only',
+                    'bendahara_only',
+                    'ops_kepsek',
+                    'bendahara_kepsek',
+                    'kepsek_walikelas_bendahara'
+                  ].map((id) => {
+                    const meta = SIGNATURE_FORMAT_OPTIONS.find((o) => o.id === id);
+                    if (!meta) return null;
+                    return (
+                      <button
+                        key={meta.id}
+                        type="button"
+                        onClick={() => setPreviewSigMode(meta.id)}
+                        className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
+                          previewSigMode === meta.id
+                            ? 'bg-primary text-white border-primary shadow-xs'
+                            : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        {meta.shortLabel}
+                      </button>
+                    );
+                  })}
                 </div>
-
-                {/* Principal Signature */}
-                <div className="flex flex-col items-center">
-                  <div className="h-9 flex flex-col justify-start items-center">
-                    <p className="text-black font-medium leading-tight">Mengetahui &amp; Mengesahkan,</p>
-                    <p className="text-gray-600 leading-tight">{formData.principalTitle || `Kepala ${formData.schoolName}`}</p>
-                  </div>
-                  <div className="h-14 my-1"></div>
-                  <div className="flex flex-col items-center">
-                    <p className="font-bold underline text-black">{formData.principalName}</p>
-                    <p className="text-gray-600 text-[9px] mt-0.5">NIP/NUPTK: {formData.principalNip || '-'}</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Bendahara Signature Preview */}
-              <div className="mt-4 pt-3 border-t border-gray-200 flex flex-col items-center text-[10px]">
-                <p className="text-black font-medium leading-tight">Bendahara Sekolah (Dokumen Keuangan &amp; BKU)</p>
-                <div className="h-10 my-1"></div>
-                <p className="font-bold underline text-black uppercase">
-                  {formData.treasurerName?.trim() || 'Bendahara SMA NU Kaplongan'}
+                <p className="text-[10px] text-slate-500">
+                  {SIGNATURE_FORMAT_OPTIONS.find((o) => o.id === previewSigMode)?.description}
                 </p>
-                <p className="text-gray-600 text-[9px] mt-0.5">NIP/NUPTK: {formData.treasurerNip?.trim() || '-'}</p>
               </div>
+
+              <DocumentSignatureBlock
+                mode={previewSigMode}
+                schoolInfo={formData}
+                compact
+                className="!mt-2 !pt-3 border-gray-200"
+              />
             </div>
 
             {/* Notification & Integration Status */}

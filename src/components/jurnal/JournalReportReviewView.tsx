@@ -3,10 +3,17 @@ import { DailyJournal } from '../../types/journal';
 import { INITIAL_JOURNALS } from '../../data/mockJournals';
 import { SCHOOL_INFO as DEFAULT_SCHOOL_INFO } from '../../data/mockData';
 import { SchoolInfo } from '../../types';
+import { HonorTarifSettings } from '../../types/finance';
+import {
+  DocumentSignatureBlock,
+  SignatureFormatMode,
+  SignatureFormatSelector
+} from '../common/DocumentSignatureBlock';
 
 interface JournalReportReviewViewProps {
   journals?: DailyJournal[];
   schoolInfo?: SchoolInfo;
+  honorSettings?: HonorTarifSettings;
   activeRole?: 'OPS' | 'Kurikulum' | 'Kepsek' | 'Bendahara' | 'Wali Kelas';
   onNavigateToProfile?: () => void;
   onShowToast: (msg: string) => void;
@@ -15,11 +22,13 @@ interface JournalReportReviewViewProps {
 export const JournalReportReviewView: React.FC<JournalReportReviewViewProps> = ({
   journals: propJournals,
   schoolInfo: propSchoolInfo,
+  honorSettings,
   onNavigateToProfile,
   onShowToast
 }) => {
   const info = propSchoolInfo || DEFAULT_SCHOOL_INFO;
   const [reportType, setReportType] = useState<'all' | 'weekly' | 'monthly'>('all');
+  const [sigMode, setSigMode] = useState<SignatureFormatMode>('ops_kepsek');
 
   // Use live journals passed from App
   const journals = useMemo(() => {
@@ -94,7 +103,14 @@ export const JournalReportReviewView: React.FC<JournalReportReviewViewProps> = (
           </div>
 
           {/* Action Buttons: Always Grouped Together */}
-          <div className="flex items-center gap-2 self-start sm:self-center shrink-0">
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-center shrink-0">
+            <SignatureFormatSelector
+              value={sigMode}
+              onChange={setSigMode}
+              allowedModes={['ops_kepsek', 'kepsek_only', 'bendahara_kepsek', 'ops_bendahara_kepsek']}
+              compact
+            />
+
             {onNavigateToProfile && (
               <button
                 type="button"
@@ -297,35 +313,13 @@ export const JournalReportReviewView: React.FC<JournalReportReviewViewProps> = (
         </div>
 
         {/* Signatures Footer */}
-        <div className="print-signatures mt-6 pt-4 print:mt-4 print:pt-2 border-t-2 border-black grid grid-cols-2 gap-8 text-xs text-center print:break-inside-avoid print:page-break-inside-avoid">
-          {/* Petugas Pelaksana */}
-          <div className="flex flex-col items-center">
-            <div className="h-10 flex flex-col justify-start items-center">
-              <p className="text-black font-semibold leading-tight">Petugas Pelaksana,</p>
-              <p className="text-black leading-tight">Operator Sekolah (OPS)</p>
-            </div>
-            {/* Ruang Kosong Tanda Tangan Basah & Cap Stempel */}
-            <div className="h-20 print:h-20 my-1"></div>
-            <div className="flex flex-col items-center">
-              <p className="font-bold underline text-black text-sm">{info.operatorName}</p>
-              <p className="text-black text-[11px] mt-0.5">NIP/NUPTK: {info.operatorNip || '-'}</p>
-            </div>
-          </div>
-
-          {/* Mengetahui & Mengesahkan */}
-          <div className="flex flex-col items-center">
-            <div className="h-10 flex flex-col justify-start items-center">
-              <p className="text-black font-semibold leading-tight">Mengetahui &amp; Mengesahkan,</p>
-              <p className="text-black leading-tight">{info.principalTitle || `Kepala ${info.schoolName}`}</p>
-            </div>
-            {/* Ruang Kosong Tanda Tangan Basah & Cap Stempel */}
-            <div className="h-20 print:h-20 my-1"></div>
-            <div className="flex flex-col items-center">
-              <p className="font-bold underline text-black text-sm">{info.principalName}</p>
-              <p className="text-black text-[11px] mt-0.5">NIP/NUPTK: {info.principalNip || '-'}</p>
-            </div>
-          </div>
-        </div>
+        <DocumentSignatureBlock
+          mode={sigMode}
+          schoolInfo={info}
+          honorSettings={honorSettings}
+          operatorRoleLabel={info.operatorRole || 'Operator Sekolah (OPS)'}
+          className="print-signatures !mt-6 !pt-4 border-t-2 border-black"
+        />
       </div>
     </div>
   );

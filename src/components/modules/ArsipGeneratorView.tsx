@@ -1,6 +1,11 @@
 import React, { useState } from 'react';
 import { MOCK_ARSIP_LIST, ArsipItem } from '../../data/modulesData';
 import { SchoolInfo } from '../../types';
+import {
+  DocumentSignatureBlock,
+  SignatureFormatMode,
+  SignatureFormatSelector
+} from '../common/DocumentSignatureBlock';
 
 interface ArsipGeneratorViewProps {
   subType: 'e-arsip-digital-dokumen' | 'generator-sk-dan-surat';
@@ -21,6 +26,7 @@ export const ArsipGeneratorView: React.FC<ArsipGeneratorViewProps> = ({
   const [jenisSurat, setJenisSurat] = useState<'sk-tugas' | 'tugas-abm' | 'ket-aktif'>('sk-tugas');
   const [targetNama, setTargetNama] = useState('Ahmad Fauzi, S.Pd, M.Si');
   const [nomorSuratCustom, setNomorSuratCustom] = useState('421.3/095/SMA-NU/XI/2026');
+  const [sigMode, setSigMode] = useState<SignatureFormatMode>('kepsek_only');
 
   const filteredArsip = arsipList.filter((a) => {
     const matchSearch =
@@ -208,6 +214,14 @@ export const ArsipGeneratorView: React.FC<ArsipGeneratorViewProps> = ({
               />
             </div>
 
+            <div className="pt-1">
+              <SignatureFormatSelector
+                value={sigMode}
+                onChange={setSigMode}
+                allowedModes={['kepsek_only', 'ops_kepsek', 'bendahara_kepsek']}
+              />
+            </div>
+
             <button
               type="button"
               onClick={handleGenerateSurat}
@@ -238,14 +252,14 @@ export const ArsipGeneratorView: React.FC<ArsipGeneratorViewProps> = ({
               Menugaskan kepada: <strong>{targetNama}</strong> untuk melaksanakan tugas operasional kedinasan pada satuan pendidikan SMA NU Kaplongan Semester Ganjil Tahun Ajaran 2026/2027.
             </p>
 
-            <div className="mt-6 pt-3 text-right text-[11px]">
-              <p>Indramayu, 12 November 2026</p>
-              <p className="font-semibold">Kepala Sekolah,</p>
-              <div className="h-12 flex items-center justify-end italic text-xs">
-                (Drs. H. Toufik Zaenal Mustofa)
-              </div>
-              <p className="font-bold underline">{schoolInfo?.principalName || "Drs. H. Toufik Zaenal Mustofa, M.Pd.I"}</p>
-            </div>
+            <DocumentSignatureBlock
+              mode={sigMode}
+              schoolInfo={schoolInfo}
+              dateText="12 November 2026"
+              cityName="Indramayu"
+              compact
+              className="!mt-6 !pt-3 border-slate-300"
+            />
           </div>
         </div>
       )}

@@ -14,6 +14,11 @@ import {
 } from '../../types/finance';
 import { SlipHonorGuruView } from './finance/SlipHonorGuruView';
 import { JurnalBendaharaView } from './finance/JurnalBendaharaView';
+import {
+  DocumentSignatureBlock,
+  SignatureFormatMode,
+  SignatureFormatSelector
+} from '../common/DocumentSignatureBlock';
 
 // Pemetaan resmi Wali Kelas SMA NU Kaplongan untuk 30 Rombel Kurikulum Merdeka
 export const DEFAULT_WALI_MAP: Record<string, string> = {
@@ -159,6 +164,8 @@ export const BendaharaKeuanganView: React.FC<BendaharaKeuanganViewProps> = ({
 }) => {
   const isWaliKelas = activeRole === 'Wali Kelas';
   const bendaharaIdentity = resolveBendaharaIdentity(honorSettings, schoolInfo);
+  const [ledgerSigMode, setLedgerSigMode] = useState<SignatureFormatMode>('kepsek_walikelas_bendahara');
+  const [letterSigMode, setLetterSigMode] = useState<SignatureFormatMode>('bendahara_kepsek');
 
   // Stored state for payments and transactions (with prop fallback)
   const [localTransaksiList, setLocalTransaksiList] = useState<TransaksiKwitansi[]>(() => {
@@ -1125,6 +1132,19 @@ export const BendaharaKeuanganView: React.FC<BendaharaKeuanganViewProps> = ({
                 </button>
               )}
 
+              <SignatureFormatSelector
+                value={ledgerSigMode}
+                onChange={setLedgerSigMode}
+                allowedModes={[
+                  'kepsek_walikelas_bendahara',
+                  'walikelas_bendahara',
+                  'bendahara_kepsek',
+                  'kepsek_only',
+                  'bendahara_only'
+                ]}
+                compact
+              />
+
               <button
                 type="button"
                 onClick={handleExportCSV}
@@ -1513,30 +1533,14 @@ export const BendaharaKeuanganView: React.FC<BendaharaKeuanganViewProps> = ({
           )}
 
           {/* PRINT-ONLY SIGNATURE SECTION (A4 RESMI) */}
-          <div className="hidden print:grid grid-cols-3 gap-6 pt-8 mt-6 text-center text-xs text-slate-900 border-t border-slate-400">
-            <div>
-              <div>Mengetahui,</div>
-              <div className="font-bold">Kepala SMA NU Kaplongan</div>
-              <div className="h-16"></div>
-              <div className="font-black underline uppercase">{schoolInfo?.principalName || 'Drs. H. Toufik Zaenal Mustofa, M.Pd.I'}</div>
-              <div className="text-[10px]">NIP/NUPTK: {schoolInfo?.principalNip || '-'}</div>
-            </div>
-
-            <div>
-              <div>Mengetahui,</div>
-              <div className="font-bold">Wali Kelas {selectedRombel}</div>
-              <div className="h-16"></div>
-              <div className="font-black underline uppercase">{activeWaliKelasName}</div>
-              <div className="text-[10px]">Guru Wali Kelas Bina</div>
-            </div>
-
-            <div>
-              <div>Kaplongan, {new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
-              <div className="font-bold">Bendahara Sekolah</div>
-              <div className="h-16"></div>
-              <div className="font-black underline uppercase">{bendaharaIdentity.name}</div>
-              <div className="text-[10px]">NIP. {bendaharaIdentity.nip}</div>
-            </div>
+          <div className="hidden print:block">
+            <DocumentSignatureBlock
+              mode={ledgerSigMode}
+              schoolInfo={schoolInfo}
+              honorSettings={honorSettings}
+              waliKelasLabel={`Wali Kelas ${selectedRombel}`}
+              waliKelasName={activeWaliKelasName}
+            />
           </div>
         </div>
       )}
@@ -2060,9 +2064,15 @@ export const BendaharaKeuanganView: React.FC<BendaharaKeuanganViewProps> = ({
       {selectedLetterItem && (
         <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white text-slate-900 rounded-2xl shadow-2xl max-w-2xl w-full p-6 space-y-4 my-8">
-            <div className="flex items-center justify-between no-print border-b pb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 no-print border-b pb-2">
               <span className="font-bold text-sm text-slate-700">Preview Surat Pemberitahuan Tunggakan Resmi</span>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <SignatureFormatSelector
+                  value={letterSigMode}
+                  onChange={setLetterSigMode}
+                  allowedModes={['bendahara_kepsek', 'kepsek_only', 'bendahara_only']}
+                  compact
+                />
                 <button
                   type="button"
                   onClick={() => window.print()}
@@ -2189,23 +2199,13 @@ export const BendaharaKeuanganView: React.FC<BendaharaKeuanganViewProps> = ({
                 <i>Wassalamu’alaikum Warahmatullahi Wabarakatuh.</i>
               </p>
 
-              <div className="pt-4 flex justify-between items-center text-center">
-                <div className="w-56">
-                  <div>Mengetahui,</div>
-                  <div className="font-semibold">Kepala Sekolah,</div>
-                  <div className="h-14"></div>
-                  <div className="font-bold underline">{schoolInfo?.principalName || 'Drs. H. Toufik Zaenal Mustofa, M.Pd.I'}</div>
-                  <div className="text-[10px]">NIP. {schoolInfo?.principalNip || '-'}</div>
-                </div>
-
-                <div className="w-56">
-                  <div>Kaplongan, {new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
-                  <div className="font-semibold">Bendahara Sekolah,</div>
-                  <div className="h-14"></div>
-                  <div className="font-bold underline uppercase">{bendaharaIdentity.name}</div>
-                  <div className="text-[10px]">NIP. {bendaharaIdentity.nip}</div>
-                </div>
-              </div>
+              <DocumentSignatureBlock
+                mode={letterSigMode}
+                schoolInfo={schoolInfo}
+                honorSettings={honorSettings}
+                compact
+                className="!mt-4 !pt-3 border-slate-300"
+              />
             </div>
           </div>
         </div>

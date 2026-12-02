@@ -15,6 +15,11 @@ import {
   resolveBendaharaIdentity
 } from '../../../types/finance';
 import { KopSuratSlip, formatRupiah } from './SlipHonorGuruView';
+import {
+  DocumentSignatureBlock,
+  SignatureFormatMode,
+  SignatureFormatSelector
+} from '../../common/DocumentSignatureBlock';
 
 interface JurnalBendaharaViewProps {
   schoolInfo?: SchoolInfo;
@@ -126,6 +131,7 @@ export const JurnalBendaharaView: React.FC<JurnalBendaharaViewProps> = ({
   const [filterJenis, setFilterJenis] = useState<'ALL' | 'Pemasukan' | 'Pengeluaran'>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isPrintPreview, setIsPrintPreview] = useState<boolean>(false);
+  const [sigMode, setSigMode] = useState<SignatureFormatMode>('bendahara_kepsek');
 
   // Modal State: Atur Nama & NIP Bendahara Sekolah
   const [isBendaharaModalOpen, setIsBendaharaModalOpen] = useState<boolean>(false);
@@ -683,6 +689,13 @@ export const JurnalBendaharaView: React.FC<JurnalBendaharaViewProps> = ({
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
+            <SignatureFormatSelector
+              value={sigMode}
+              onChange={setSigMode}
+              allowedModes={['bendahara_kepsek', 'bendahara_only', 'kepsek_only', 'ops_bendahara_kepsek']}
+              compact
+            />
+
             {onUpdateHonorSettings && (
               <button
                 type="button"
@@ -836,23 +849,13 @@ export const JurnalBendaharaView: React.FC<JurnalBendaharaViewProps> = ({
             </div>
           )}
 
-          {/* Dual Pengesahan Signature Block */}
-          <div className="slip-signatures grid grid-cols-2 gap-8 pt-6 mt-4 border-t border-slate-400 text-center text-xs">
-            <div>
-              <div>Mengetahui &amp; Mengesahkan,</div>
-              <div className="font-bold">Kepala SMA NU Kaplongan</div>
-              <div className="h-16"></div>
-              <div className="font-black underline uppercase">{schoolInfo?.principalName || 'Drs. H. Toufik Zaenal Mustofa, M.Pd.I'}</div>
-              <div className="text-[10px]">NIP. {schoolInfo?.principalNip || '-'}</div>
-            </div>
-            <div>
-              <div>Kaplongan, {tanggalCetak}</div>
-              <div className="font-bold">Bendahara Sekolah</div>
-              <div className="h-16"></div>
-              <div className="font-black underline uppercase">{bendaharaIdentity.name}</div>
-              <div className="text-[10px]">NIP. {bendaharaIdentity.nip}</div>
-            </div>
-          </div>
+          <DocumentSignatureBlock
+            mode={sigMode}
+            schoolInfo={schoolInfo}
+            honorSettings={honorSettings}
+            dateText={tanggalCetak}
+            className="slip-signatures"
+          />
         </div>
       </div>
     );
