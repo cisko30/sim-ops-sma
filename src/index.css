@@ -254,9 +254,22 @@ html.dark .shadow-md {
    OFFICIAL KEDINASAN A4 REPORT PROTECTION (Always Crisp White Paper & Deep Black/Navy Ink)
    ========================================================================== */
 #printable-report,
-html.dark #printable-report {
+html.dark #printable-report,
+#printable-slip-honor,
+html.dark #printable-slip-honor {
   background-color: #ffffff !important;
   color: #000000 !important;
+}
+
+#printable-slip-honor .bg-emerald-50,
+html.dark #printable-slip-honor .bg-emerald-50 {
+  background-color: #ecfdf5 !important;
+  color: #0f172a !important;
+}
+
+#printable-slip-honor .text-rose-700,
+html.dark #printable-slip-honor .text-rose-700 {
+  color: #be123c !important;
 }
 
 #printable-report th,
@@ -349,7 +362,8 @@ html.dark #printable-report .bg-surface-container {
   }
 
   /* Printable Report Container in natural document flow */
-  #printable-report {
+  #printable-report,
+  #printable-slip-honor {
     position: static !important;
     display: block !important;
     width: 100% !important;
@@ -359,7 +373,29 @@ html.dark #printable-report .bg-surface-container {
     box-shadow: none !important;
     border: none !important;
     background: #ffffff !important;
+    color: #000000 !important;
     overflow: visible !important;
+  }
+
+  .honor-slip-card {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .slip-page-break {
+    page-break-after: always !important;
+    break-after: page !important;
+  }
+
+  .slip-signatures {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  #printable-slip-honor table {
+    table-layout: auto !important;
   }
 
   /* Keep Kop Surat horizontal alignment */

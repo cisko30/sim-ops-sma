@@ -1,7 +1,15 @@
 import React, { useState, useMemo } from 'react';
-import { SiswaItem, RombelItem, DAFTAR_30_ROMBEL } from '../../data/modulesData';
+import { SiswaItem, RombelItem, GTKItem, DAFTAR_30_ROMBEL } from '../../data/modulesData';
 import { SchoolInfo } from '../../types';
-import { PembayaranItem, TransaksiKwitansi, KategoriPosKeuangan } from '../../types/finance';
+import {
+  PembayaranItem,
+  TransaksiKwitansi,
+  KategoriPosKeuangan,
+  HonorTarifSettings,
+  HonorTeacherOverride,
+  formatTerbilang
+} from '../../types/finance';
+import { SlipHonorGuruView } from './finance/SlipHonorGuruView';
 
 // Pemetaan resmi Wali Kelas SMA NU Kaplongan untuk 30 Rombel Kurikulum Merdeka
 export const DEFAULT_WALI_MAP: Record<string, string> = {
@@ -74,14 +82,19 @@ export function sortRombelsNaturally(rombels: string[]): string[] {
 }
 
 interface BendaharaKeuanganViewProps {
-  subType: 'tunggakan-dan-spp' | 'riwayat-kwitansi-bayar' | 'rekap-surat-tunggakan';
+  subType: 'tunggakan-dan-spp' | 'riwayat-kwitansi-bayar' | 'rekap-surat-tunggakan' | 'slip-honor-guru';
   schoolInfo?: SchoolInfo;
+  gtkList?: GTKItem[];
   siswaList?: SiswaItem[];
   rombelList?: RombelItem[];
   transaksiList?: TransaksiKwitansi[];
   paymentOverrides?: Record<string, Partial<PembayaranItem>>;
+  honorSettings?: HonorTarifSettings;
+  honorOverrides?: Record<string, Partial<HonorTeacherOverride>>;
   onUpdateTransaksi?: (items: TransaksiKwitansi[]) => void;
   onUpdateOverrides?: (overrides: Record<string, Partial<PembayaranItem>>) => void;
+  onUpdateHonorSettings?: (settings: HonorTarifSettings) => void;
+  onUpdateHonorOverrides?: (overrides: Record<string, Partial<HonorTeacherOverride>>) => void;
   isCloudSyncing?: boolean;
   cloudSyncedAt?: string | null;
   syncEngine?: 'supabase' | 'kv' | 'local';
@@ -109,29 +122,20 @@ const SIKLUS_2_MINGGUAN = [
   { id: 'siklus-12', label: 'Siklus 12 (15 - 31 Desember 2026)', status: 'Mendatang' }
 ];
 
-// Helper to convert number to Indonesian words (Terbilang)
-function terbilang(n: number): string {
-  const bilangan = ['', 'Satu', 'Dua', 'Tiga', 'Empat', 'Lima', 'Enam', 'Tujuh', 'Delapan', 'Sembilan', 'Sepuluh', 'Sebelas'];
-  if (n < 12) return bilangan[n];
-  if (n < 20) return terbilang(n - 10) + ' Belas';
-  if (n < 100) return terbilang(Math.floor(n / 10)) + ' Puluh ' + terbilang(n % 10);
-  if (n < 200) return 'Seratus ' + terbilang(n - 100);
-  if (n < 1000) return terbilang(Math.floor(n / 100)) + ' Ratus ' + terbilang(n % 100);
-  if (n < 2000) return 'Seribu ' + terbilang(n - 1000);
-  if (n < 1000000) return terbilang(Math.floor(n / 1000)) + ' Ribu ' + terbilang(n % 1000);
-  if (n < 1000000000) return terbilang(Math.floor(n / 1000000)) + ' Juta ' + terbilang(n % 1000000);
-  return n.toString();
-}
-
 export const BendaharaKeuanganView: React.FC<BendaharaKeuanganViewProps> = ({
   subType,
   schoolInfo,
+  gtkList = [],
   siswaList = [],
   rombelList = [],
   transaksiList: propTransaksiList,
   paymentOverrides: propPaymentOverrides,
+  honorSettings,
+  honorOverrides,
   onUpdateTransaksi,
   onUpdateOverrides,
+  onUpdateHonorSettings,
+  onUpdateHonorOverrides,
   isCloudSyncing = false,
   cloudSyncedAt,
   syncEngine = 'local',
@@ -875,6 +879,23 @@ export const BendaharaKeuanganView: React.FC<BendaharaKeuanganViewProps> = ({
     }
     onShowToast("Membuka WhatsApp untuk mengirim informasi berkala...");
   };
+
+  // Mode khusus: Cetak Slip Honor Guru & Tendik (terisolasi dari tabel tunggakan siswa)
+  if (subType === 'slip-honor-guru') {
+    return (
+      <SlipHonorGuruView
+        schoolInfo={schoolInfo}
+        gtkList={gtkList}
+        honorSettings={honorSettings}
+        honorOverrides={honorOverrides}
+        onUpdateHonorSettings={onUpdateHonorSettings}
+        onUpdateHonorOverrides={onUpdateHonorOverrides}
+        onShowToast={onShowToast}
+        onAddActivity={onAddActivity}
+        activeRole={activeRole}
+      />
+    );
+  }
 
   return (
     <div className="flex flex-col gap-5">
@@ -1964,7 +1985,7 @@ export const BendaharaKeuanganView: React.FC<BendaharaKeuanganViewProps> = ({
                     <td className="font-semibold py-1">Uang Sejumlah</td>
                     <td>:</td>
                     <td className="font-bold italic bg-slate-100 p-1.5 rounded py-1">
-                      # {terbilang(selectedReceiptItem.jumlah)} Rupiah #
+                      # {formatTerbilang(selectedReceiptItem.jumlah)} Rupiah #
                     </td>
                   </tr>
                   <tr className="py-1">

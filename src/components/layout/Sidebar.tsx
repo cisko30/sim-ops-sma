@@ -90,6 +90,7 @@ const NAV_SECTIONS: NavSection[] = [
       { name: 'Cek Tunggakan & SPP Siswa', path: 'tunggakan-dan-spp', icon: 'account_balance_wallet', indicator: true },
       { name: 'Riwayat Kwitansi & Bayar', path: 'riwayat-kwitansi-bayar', icon: 'receipt_long' },
       { name: 'Rekap & Surat Tunggakan', path: 'rekap-surat-tunggakan', icon: 'summarize' },
+      { name: 'Cetak Slip Honor Guru', path: 'slip-honor-guru', icon: 'request_quote' },
     ]
   },
   {
@@ -117,7 +118,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isOpen,
   onClose,
   schoolInfo: propSchoolInfo,
-  activeRole: _activeRole = 'OPS'
+  activeRole = 'OPS'
 }) => {
   const school = propSchoolInfo || DEFAULT_SCHOOL_INFO;
 
@@ -227,8 +228,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {/* Navigation Links Scrollable Area */}
           <nav className="flex-1 px-2.5 py-3 space-y-1 overflow-y-auto overflow-x-hidden [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-300 dark:[&::-webkit-scrollbar-thumb]:bg-slate-700/80 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-slate-400 dark:hover:[&::-webkit-scrollbar-thumb]:bg-slate-600">
             {NAV_SECTIONS.map((section) => {
+              const visibleItems = section.items.filter(
+                (item) => !(activeRole === 'Wali Kelas' && item.path === 'slip-honor-guru')
+              );
               const isSectionOpen = !!openSections[section.title];
-              const hasActiveChild = section.items.some((item) => item.path === currentPath);
+              const hasActiveChild = visibleItems.some((item) => item.path === currentPath);
 
               return (
                 <div key={section.title} className="rounded-xl transition-all">
@@ -274,7 +278,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                             : 'bg-slate-100 dark:bg-slate-800/80 text-slate-400 dark:text-slate-500 group-hover:text-slate-600 dark:group-hover:text-slate-300'
                         }`}
                       >
-                        {section.items.length}
+                        {visibleItems.length}
                       </span>
 
                       {/* Chevron Indicator */}
@@ -299,7 +303,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     }`}
                   >
                     <div className="ml-5 pl-2.5 space-y-0.5 border-l border-slate-200/80 dark:border-slate-800/80">
-                      {section.items.map((item) => {
+                      {visibleItems.map((item) => {
                         const isActive = currentPath === item.path;
                         return (
                           <button
