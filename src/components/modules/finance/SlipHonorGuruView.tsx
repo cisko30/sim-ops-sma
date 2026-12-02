@@ -506,11 +506,15 @@ export const SlipHonorGuruView: React.FC<SlipHonorGuruViewProps> = ({
   const handleSaveEditGuru = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingGtkItem) return;
+    const gtkDefaultJtm = Number(editingGtkItem.gtk.jtmTatapMuka) || 0;
+    const customJtm = draftOverride.jtmDibayar === gtkDefaultJtm ? undefined : draftOverride.jtmDibayar;
+
     updateSingleOverride(editingGtkItem.gtk.id, {
       ...draftOverride,
+      jtmDibayar: customJtm,
       tanggalBayar: draftOverride.statusBayar === 'Sudah Dibayar' ? new Date().toISOString().slice(0, 10) : '-'
     });
-    onShowToast(`Rincian honor "${editingGtkItem.gtk.nama}" (${selectedPeriode}) berhasil diperbarui!`);
+    onShowToast(`Rincian honor "${editingGtkItem.gtk.nama}" disimpan! (Jam Data Master GTK tetap ${gtkDefaultJtm} JP)`);
     setEditingGtkItem(null);
   };
 
@@ -1038,8 +1042,16 @@ export const SlipHonorGuruView: React.FC<SlipHonorGuruViewProps> = ({
                       </div>
                     </td>
                     <td className="py-3 px-3">
-                      <div className="font-semibold text-slate-800 dark:text-slate-200">
-                        {item.jtmDibayar} JP Mengajar
+                      <div className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5 flex-wrap">
+                        <span>{item.jtmDibayar} JP Mengajar</span>
+                        {item.jtmDibayar !== (Number(item.gtk.jtmTatapMuka) || 0) && (
+                          <span
+                            className="px-1.5 py-0.2 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[10px] font-bold"
+                            title="Jam khusus Slip Honor ini berbeda dengan JTM Data Master GTK"
+                          >
+                            Data GTK tetap {Number(item.gtk.jtmTatapMuka) || 0} JP
+                          </span>
+                        )}
                       </div>
                       <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[220px]">
                         {item.gtk.tugasTambahan && !item.gtk.tugasTambahan.startsWith('Tidak Ada')
@@ -1321,9 +1333,27 @@ export const SlipHonorGuruView: React.FC<SlipHonorGuruViewProps> = ({
             </div>
 
             <form onSubmit={handleSaveEditGuru} className="space-y-3.5 text-xs">
+              <div className="p-2.5 rounded-xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/50 flex items-start gap-2 text-[11px] text-sky-900 dark:text-sky-200">
+                <span className="material-symbols-outlined text-sm text-sky-600 dark:text-sky-400 shrink-0 mt-0.5">info</span>
+                <span>
+                  Perubahan <b>Jumlah JP</b> di sini hanya berlaku untuk perhitungan <b>Slip Honor</b> periode ini dan <b>tidak mengubah jam JTM pada Data Master GTK</b>.
+                </span>
+              </div>
+
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Jumlah JP Mengajar</label>
+                  <div className="flex items-center justify-between gap-1 mb-1">
+                    <label className="font-bold text-slate-700 dark:text-slate-300">Jumlah JP (Slip Honor)</label>
+                    {(draftOverride.jtmDibayar ?? 0) !== (Number(editingGtkItem.gtk.jtmTatapMuka) || 0) && (
+                      <button
+                        type="button"
+                        onClick={() => setDraftOverride({ ...draftOverride, jtmDibayar: Number(editingGtkItem.gtk.jtmTatapMuka) || 0 })}
+                        className="text-[10px] font-bold text-primary dark:text-sky-400 hover:underline cursor-pointer"
+                      >
+                        Reset ({Number(editingGtkItem.gtk.jtmTatapMuka) || 0} JP)
+                      </button>
+                    )}
+                  </div>
                   <input
                     type="number"
                     min={0}
@@ -1331,6 +1361,9 @@ export const SlipHonorGuruView: React.FC<SlipHonorGuruViewProps> = ({
                     onChange={(e) => setDraftOverride({ ...draftOverride, jtmDibayar: Number(e.target.value) })}
                     className="w-full p-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold"
                   />
+                  <div className="text-[10px] text-slate-500 mt-0.5">
+                    Jam di Data Master GTK tetap: <b>{Number(editingGtkItem.gtk.jtmTatapMuka) || 0} JP</b>
+                  </div>
                 </div>
                 <div>
                   <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Jumlah Kehadiran (Hari)</label>
