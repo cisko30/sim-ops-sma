@@ -93,16 +93,16 @@ export const App: React.FC = () => {
   // Persistent Journals State
   const [journals, setJournals] = useState<DailyJournal[]>(() => {
     try {
-      if (isDBCleared()) return [];
       const cached = localStorage.getItem('simops_journals');
-      if (cached) {
+      if (cached !== null) {
         const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) return parsed;
       }
+      if (isDBCleared()) return [];
     } catch (e) {
       console.error("Failed to load cached journals", e);
     }
-    return INITIAL_JOURNALS;
+    return [];
   });
 
   const handleUpdateJournals = (updater: React.SetStateAction<DailyJournal[]>) => {
@@ -159,9 +159,12 @@ export const App: React.FC = () => {
   // Master Data Persistent State
   const [gtkList, setGtkList] = useState<GTKItem[]>(() => {
     try {
-      if (isDBCleared()) return [];
       const saved = localStorage.getItem('sim_ops_master_gtk');
-      if (saved) return JSON.parse(saved);
+      if (saved !== null) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+      if (isDBCleared()) return [];
     } catch (e) {
       console.error(e);
     }
@@ -199,7 +202,7 @@ export const App: React.FC = () => {
     } catch (e) {
       console.error(e);
     }
-    return MOCK_SISWA_LIST;
+    return [];
   });
 
   useEffect(() => {
@@ -219,13 +222,13 @@ export const App: React.FC = () => {
         if (Array.isArray(parsed)) {
           if (parsed.length === 0) return [];
           const cleaned = parsed.filter((r: RombelItem) => !['X-A', 'X-B', 'XI-MIPA 1', 'XI-MIPA 2', 'XII-MIPA 1', 'XII-IPS 1'].includes(r.namaRombel));
-          if (cleaned.length > 0) return cleaned;
+          return cleaned;
         }
       }
     } catch (e) {
       console.error(e);
     }
-    return MOCK_ROMBEL_LIST;
+    return [];
   });
 
   useEffect(() => {
@@ -238,9 +241,12 @@ export const App: React.FC = () => {
 
   const [mapelList, setMapelList] = useState<MapelItem[]>(() => {
     try {
-      if (isDBCleared()) return [];
       const saved = localStorage.getItem('sim_ops_master_mapel');
-      if (saved) return JSON.parse(saved);
+      if (saved !== null) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+      if (isDBCleared()) return [];
     } catch (e) {
       console.error(e);
     }
@@ -257,9 +263,12 @@ export const App: React.FC = () => {
 
   const [activities, setActivities] = useState<ActivityLog[]>(() => {
     try {
-      if (isDBCleared()) return [];
       const saved = localStorage.getItem('simops_activities');
-      if (saved) return JSON.parse(saved);
+      if (saved !== null) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+      if (isDBCleared()) return [];
     } catch (e) {
       console.error(e);
     }
@@ -281,7 +290,11 @@ export const App: React.FC = () => {
   const [transaksiList, setTransaksiList] = useState<TransaksiKwitansi[]>(() => {
     try {
       const saved = localStorage.getItem('simops_keuangan_transaksi');
-      if (saved) return JSON.parse(saved);
+      if (saved !== null) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+      if (isDBCleared()) return [];
     } catch (e) {
       console.error(e);
     }
@@ -291,7 +304,8 @@ export const App: React.FC = () => {
   const [paymentOverrides, setPaymentOverrides] = useState<Record<string, Partial<PembayaranItem>>>(() => {
     try {
       const saved = localStorage.getItem('simops_keuangan_overrides');
-      if (saved) return JSON.parse(saved);
+      if (saved !== null) return JSON.parse(saved);
+      if (isDBCleared()) return {};
     } catch (e) {
       console.error(e);
     }
@@ -311,7 +325,8 @@ export const App: React.FC = () => {
   const [honorOverrides, setHonorOverrides] = useState<Record<string, Partial<HonorTeacherOverride>>>(() => {
     try {
       const saved = localStorage.getItem('simops_honor_overrides');
-      if (saved) return JSON.parse(saved);
+      if (saved !== null) return JSON.parse(saved);
+      if (isDBCleared()) return {};
     } catch (e) {
       console.error(e);
     }
@@ -321,7 +336,11 @@ export const App: React.FC = () => {
   const [jurnalKasList, setJurnalKasList] = useState<JurnalKasEntry[]>(() => {
     try {
       const saved = localStorage.getItem('simops_jurnal_kas');
-      if (saved) return JSON.parse(saved);
+      if (saved !== null) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+      if (isDBCleared()) return [];
     } catch (e) {
       console.error(e);
     }
@@ -331,7 +350,11 @@ export const App: React.FC = () => {
   const [jurnalKerjaBendahara, setJurnalKerjaBendahara] = useState<JurnalKerjaBendaharaEntry[]>(() => {
     try {
       const saved = localStorage.getItem('simops_jurnal_kerja_bendahara');
-      if (saved) return JSON.parse(saved);
+      if (saved !== null) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+      if (isDBCleared()) return [];
     } catch (e) {
       console.error(e);
     }
@@ -341,7 +364,11 @@ export const App: React.FC = () => {
   const [simulasiJtmDrafts, setSimulasiJtmDrafts] = useState<SimulationTeacherDraft[]>(() => {
     try {
       const saved = localStorage.getItem('simops_simulasi_jtm');
-      if (saved) return JSON.parse(saved);
+      if (saved !== null) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+      if (isDBCleared()) return [];
     } catch (e) {
       console.error(e);
     }
@@ -411,18 +438,16 @@ export const App: React.FC = () => {
       }
       if (Array.isArray(cloudData.rombelList)) {
         const cleanedRombel = cloudData.rombelList.filter((r: RombelItem) => !['X-A', 'X-B', 'XI-MIPA 1', 'XI-MIPA 2', 'XII-MIPA 1', 'XII-IPS 1'].includes(r.namaRombel));
-        const finalRombels = cleanedRombel.length > 0 ? cleanedRombel : MOCK_ROMBEL_LIST;
-        setRombelList(finalRombels);
-        localStorage.setItem('sim_ops_master_rombel', JSON.stringify(finalRombels));
+        setRombelList(cleanedRombel);
+        localStorage.setItem('sim_ops_master_rombel', JSON.stringify(cleanedRombel));
       }
       if (Array.isArray(cloudData.mapelList)) {
         setMapelList(cloudData.mapelList);
         localStorage.setItem('sim_ops_master_mapel', JSON.stringify(cloudData.mapelList));
       }
       if (Array.isArray(cloudData.journals)) {
-        const resolvedJournals = cloudData.journals.length > 0 ? cloudData.journals : INITIAL_JOURNALS;
-        setJournals(resolvedJournals);
-        localStorage.setItem('simops_journals', JSON.stringify(resolvedJournals));
+        setJournals(cloudData.journals);
+        localStorage.setItem('simops_journals', JSON.stringify(cloudData.journals));
       }
       if (Array.isArray(cloudData.activities)) {
         setActivities(cloudData.activities);
@@ -648,6 +673,24 @@ export const App: React.FC = () => {
         lastCloudTimestampRef.current = newTimestamp;
         try { localStorage.setItem('simops_last_sync_time', newTimestamp); } catch (e) {}
 
+        const hasAnyEntity =
+          gtkList.length > 0 ||
+          siswaList.length > 0 ||
+          rombelList.length > 0 ||
+          mapelList.length > 0 ||
+          journals.length > 0 ||
+          activities.length > 0 ||
+          transaksiList.length > 0 ||
+          jurnalKasList.length > 0 ||
+          jurnalKerjaBendahara.length > 0 ||
+          simulasiJtmDrafts.length > 0 ||
+          Object.keys(paymentOverrides).length > 0 ||
+          Object.keys(honorOverrides).length > 0;
+
+        if (hasAnyEntity && localStorage.getItem('simops_db_cleared') === 'true') {
+          localStorage.removeItem('simops_db_cleared');
+        }
+
         const payload = {
           gtkList,
           siswaList,
@@ -663,7 +706,7 @@ export const App: React.FC = () => {
           jurnalKerjaBendahara,
           simulasiJtmDrafts,
           schoolInfo,
-          isCleared: localStorage.getItem('simops_db_cleared') === 'true',
+          isCleared: !hasAnyEntity && localStorage.getItem('simops_db_cleared') === 'true',
           updatedAt: newTimestamp,
           version: '2.5.0'
         };
@@ -782,7 +825,7 @@ export const App: React.FC = () => {
 
       // Push ke Supabase jika aktif
       if (getSupabaseConfig().isConfigured) {
-        pushFullStateToSupabase(clearPayload).catch(e => console.warn("Supabase clear failed", e));
+        await pushFullStateToSupabase(clearPayload).catch(e => console.warn("Supabase clear failed", e));
       }
 
       await fetch('/api/database', {
