@@ -9,7 +9,8 @@ import {
   HonorTeacherOverride,
   JurnalKasEntry,
   JurnalKerjaBendaharaEntry,
-  formatTerbilang
+  formatTerbilang,
+  resolveBendaharaIdentity
 } from '../../types/finance';
 import { SlipHonorGuruView } from './finance/SlipHonorGuruView';
 import { JurnalBendaharaView } from './finance/JurnalBendaharaView';
@@ -157,6 +158,7 @@ export const BendaharaKeuanganView: React.FC<BendaharaKeuanganViewProps> = ({
   activeRole = 'OPS'
 }) => {
   const isWaliKelas = activeRole === 'Wali Kelas';
+  const bendaharaIdentity = resolveBendaharaIdentity(honorSettings, schoolInfo);
 
   // Stored state for payments and transactions (with prop fallback)
   const [localTransaksiList, setLocalTransaksiList] = useState<TransaksiKwitansi[]>(() => {
@@ -534,7 +536,7 @@ export const BendaharaKeuanganView: React.FC<BendaharaKeuanganViewProps> = ({
       jumlah: payAmount,
       metode: payMetode,
       keterangan: payCatatan || `Pembayaran ${payKategori}`,
-      penerima: schoolInfo?.operatorName || 'Bendahara SMA NU Kaplongan'
+      penerima: bendaharaIdentity.name
     };
 
     saveTransaksi([newTx, ...transaksiList]);
@@ -740,7 +742,7 @@ export const BendaharaKeuanganView: React.FC<BendaharaKeuanganViewProps> = ({
             jumlah: rawJumlah,
             metode: validMetode,
             keterangan: rawKet,
-            penerima: schoolInfo?.operatorName || 'Bendahara SMA NU Kaplongan'
+            penerima: bendaharaIdentity.name
           });
 
           importedCount++;
@@ -919,6 +921,7 @@ export const BendaharaKeuanganView: React.FC<BendaharaKeuanganViewProps> = ({
         honorOverrides={honorOverrides}
         jurnalKasList={jurnalKasList}
         jurnalKerjaBendahara={jurnalKerjaBendahara}
+        onUpdateHonorSettings={onUpdateHonorSettings}
         onUpdateJurnalKas={onUpdateJurnalKas}
         onUpdateJurnalKerja={onUpdateJurnalKerja}
         onShowToast={onShowToast}
@@ -1529,10 +1532,10 @@ export const BendaharaKeuanganView: React.FC<BendaharaKeuanganViewProps> = ({
 
             <div>
               <div>Kaplongan, {new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
-              <div className="font-bold">Bendahara / Unit Keuangan</div>
+              <div className="font-bold">Bendahara Sekolah</div>
               <div className="h-16"></div>
-              <div className="font-black underline uppercase">{schoolInfo?.operatorName || 'Bagas Pratama, S.Kom'}</div>
-              <div className="text-[10px]">Lembaga Pendidikan Ma'arif NU</div>
+              <div className="font-black underline uppercase">{bendaharaIdentity.name}</div>
+              <div className="text-[10px]">NIP. {bendaharaIdentity.nip}</div>
             </div>
           </div>
         </div>
@@ -2199,8 +2202,8 @@ export const BendaharaKeuanganView: React.FC<BendaharaKeuanganViewProps> = ({
                   <div>Kaplongan, {new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
                   <div className="font-semibold">Bendahara Sekolah,</div>
                   <div className="h-14"></div>
-                  <div className="font-bold underline">Unit Keuangan SMA NU</div>
-                  <div className="text-[10px]">Lembaga Pendidikan Ma'arif NU</div>
+                  <div className="font-bold underline uppercase">{bendaharaIdentity.name}</div>
+                  <div className="text-[10px]">NIP. {bendaharaIdentity.nip}</div>
                 </div>
               </div>
             </div>

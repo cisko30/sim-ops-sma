@@ -21,6 +21,8 @@ export const SCHOOL_INFO: SchoolInfo = {
   principalName: "Drs. H. Toufik Zaenal Mustofa, M.Pd.I",
   principalNip: "-",
   principalTitle: "Kepala SMA NU Kaplongan",
+  treasurerName: "",
+  treasurerNip: "-",
   logoUrl: "/logo-sma-nu.png",
   serverInfo: "Server Dapodikdasmen V.2025 (Terhubung & Aktif)"
 };

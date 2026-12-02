@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { SchoolInfo } from '../../types';
 import { SCHOOL_INFO as DEFAULT_SCHOOL_INFO } from '../../data/mockData';
 
@@ -17,6 +17,10 @@ export const SchoolProfileView: React.FC<SchoolProfileViewProps> = ({
 }) => {
   const [formData, setFormData] = useState<SchoolInfo>({ ...schoolInfo });
   const [isSaved, setIsSaved] = useState(false);
+
+  useEffect(() => {
+    setFormData({ ...schoolInfo });
+  }, [schoolInfo]);
 
   const handleChange = (field: keyof SchoolInfo, value: string) => {
     setFormData((prev) => ({
@@ -341,6 +345,42 @@ export const SchoolProfileView: React.FC<SchoolProfileViewProps> = ({
               </div>
             </div>
 
+            {/* Section 5: Identitas Bendahara Sekolah */}
+            <div className="space-y-4 pt-3 border-t border-surface-container">
+              <div className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-primary text-lg">account_balance_wallet</span>
+                <h3 className="font-bold text-sm text-primary uppercase tracking-wider">Identitas Bendahara Sekolah (Keuangan)</h3>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-label-sm font-semibold text-on-surface-variant mb-1">
+                    Nama Lengkap &amp; Gelar Bendahara
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.treasurerName || ''}
+                    onChange={(e) => handleChange('treasurerName', e.target.value)}
+                    className="w-full px-3 py-2 bg-surface-container-low rounded-xl border border-surface-container text-body-sm font-semibold text-on-surface focus:ring-2 focus:ring-primary/20"
+                    placeholder="Contoh: Siti Fatimah, S.E"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-label-sm font-semibold text-on-surface-variant mb-1">
+                    NIP / NUPTK Bendahara
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.treasurerNip || ''}
+                    onChange={(e) => handleChange('treasurerNip', e.target.value)}
+                    className="w-full px-3 py-2 bg-surface-container-low rounded-xl border border-surface-container text-body-sm font-semibold text-on-surface focus:ring-2 focus:ring-primary/20"
+                    placeholder="Isi '-' jika belum ada NIP"
+                  />
+                </div>
+              </div>
+            </div>
+
             {/* Submit & Reset Buttons */}
             <div className="pt-4 border-t border-surface-container flex flex-wrap items-center justify-between gap-3">
               <button
@@ -445,6 +485,16 @@ export const SchoolProfileView: React.FC<SchoolProfileViewProps> = ({
                     <p className="text-gray-600 text-[9px] mt-0.5">NIP/NUPTK: {formData.principalNip || '-'}</p>
                   </div>
                 </div>
+              </div>
+
+              {/* Bendahara Signature Preview */}
+              <div className="mt-4 pt-3 border-t border-gray-200 flex flex-col items-center text-[10px]">
+                <p className="text-black font-medium leading-tight">Bendahara Sekolah (Dokumen Keuangan &amp; BKU)</p>
+                <div className="h-10 my-1"></div>
+                <p className="font-bold underline text-black uppercase">
+                  {formData.treasurerName?.trim() || 'Bendahara SMA NU Kaplongan'}
+                </p>
+                <p className="text-gray-600 text-[9px] mt-0.5">NIP/NUPTK: {formData.treasurerNip?.trim() || '-'}</p>
               </div>
             </div>
 

@@ -133,6 +133,26 @@ export const App: React.FC = () => {
     } catch (e) {
       console.error("Failed to cache school info", e);
     }
+    if (
+      updated.treasurerName !== schoolInfo.treasurerName ||
+      updated.treasurerNip !== schoolInfo.treasurerNip
+    ) {
+      const nextNama = updated.treasurerName?.trim() || 'Bendahara SMA NU Kaplongan';
+      const nextNip = updated.treasurerNip?.trim() || '-';
+      setHonorSettings((prev) => {
+        const nextSettings = {
+          ...prev,
+          namaBendahara: nextNama,
+          nipBendahara: nextNip,
+        };
+        try {
+          localStorage.setItem('simops_honor_settings', JSON.stringify(nextSettings));
+        } catch (err) {
+          console.error(err);
+        }
+        return nextSettings;
+      });
+    }
   };
 
   // Master Data Persistent State
@@ -1694,6 +1714,26 @@ export const App: React.FC = () => {
                     localStorage.setItem('simops_honor_settings', JSON.stringify(newSettings));
                   } catch (e) {
                     console.error(e);
+                  }
+                  const cleanNama = newSettings.namaBendahara?.trim() || '';
+                  const nextTreasurerName =
+                    cleanNama.toLowerCase() === 'bendahara sma nu kaplongan' ? '' : cleanNama;
+                  const nextTreasurerNip = newSettings.nipBendahara?.trim() || '-';
+                  if (
+                    nextTreasurerName !== (schoolInfo.treasurerName || '') ||
+                    nextTreasurerNip !== (schoolInfo.treasurerNip || '-')
+                  ) {
+                    const nextSchool = {
+                      ...schoolInfo,
+                      treasurerName: nextTreasurerName,
+                      treasurerNip: nextTreasurerNip,
+                    };
+                    setSchoolInfo(nextSchool);
+                    try {
+                      localStorage.setItem('simops_school_info', JSON.stringify(nextSchool));
+                    } catch (err) {
+                      console.error(err);
+                    }
                   }
                 }}
                 onUpdateHonorOverrides={(newHonorOverrides) => {

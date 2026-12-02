@@ -74,6 +74,8 @@ export interface SchoolInfo {
   principalName: string;
   principalNip: string;
   principalTitle: string;
+  treasurerName?: string;
+  treasurerNip?: string;
   logoUrl?: string;
   serverInfo?: string;
 }

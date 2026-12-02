@@ -135,6 +135,54 @@ export const DEFAULT_HONOR_TARIF: HonorTarifSettings = {
   tanggalCetakDefault: ''
 };
 
+export interface BendaharaIdentity {
+  name: string;
+  nip: string;
+  isDefaultPlaceholder: boolean;
+}
+
+const DEFAULT_BENDAHARA_PLACEHOLDER = 'Bendahara SMA NU Kaplongan';
+
+/**
+ * Mengambil identitas Bendahara aktif dengan prioritas:
+ * 1) Pengaturan khusus Slip/Jurnal (bila sudah diisi nama selain placeholder bawaan)
+ * 2) Identitas Bendahara di Profil Sekolah (`schoolInfo.treasurerName`)
+ * 3) Fallback nama/NIP yang tersedia
+ */
+export function resolveBendaharaIdentity(
+  honorSettings?: Partial<HonorTarifSettings>,
+  schoolInfo?: { treasurerName?: string; treasurerNip?: string }
+): BendaharaIdentity {
+  const honorName = (honorSettings?.namaBendahara || '').trim();
+  const honorNip = (honorSettings?.nipBendahara || '').trim();
+  const schoolName = (schoolInfo?.treasurerName || '').trim();
+  const schoolNip = (schoolInfo?.treasurerNip || '').trim();
+
+  const hasCustomHonorName =
+    Boolean(honorName) && honorName.toLowerCase() !== DEFAULT_BENDAHARA_PLACEHOLDER.toLowerCase();
+  const hasCustomSchoolName =
+    Boolean(schoolName) && schoolName.toLowerCase() !== DEFAULT_BENDAHARA_PLACEHOLDER.toLowerCase();
+
+  const resolvedName = hasCustomHonorName
+    ? honorName
+    : hasCustomSchoolName
+      ? schoolName
+      : honorName || schoolName || DEFAULT_BENDAHARA_PLACEHOLDER;
+
+  const isValidNip = (val: string) => Boolean(val) && val !== '-';
+  const resolvedNip = isValidNip(honorNip)
+    ? honorNip
+    : isValidNip(schoolNip)
+      ? schoolNip
+      : honorNip || schoolNip || '-';
+
+  return {
+    name: resolvedName,
+    nip: resolvedNip,
+    isDefaultPlaceholder: resolvedName.toLowerCase() === DEFAULT_BENDAHARA_PLACEHOLDER.toLowerCase(),
+  };
+}
+
 /**
  * Mengonversi angka rupiah ke teks Terbilang bahasa Indonesia.
  */

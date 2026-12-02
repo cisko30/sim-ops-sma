@@ -6,7 +6,8 @@ import {
   HonorTeacherOverride,
   DEFAULT_HONOR_TARIF,
   formatTerbilang,
-  computeSingleHonorTotals
+  computeSingleHonorTotals,
+  resolveBendaharaIdentity
 } from '../../../types/finance';
 
 export interface HonorSlipItem {
@@ -126,7 +127,7 @@ const SlipHonorCard: React.FC<{
   tanggalCetak: string;
   compact?: boolean;
 }> = ({ item, schoolInfo, tarif, tanggalCetak, compact = false }) => {
-  const bendaharaName = tarif.namaBendahara || 'Bendahara SMA NU Kaplongan';
+  const bendaharaIdentity = resolveBendaharaIdentity(tarif, schoolInfo);
   const principalName = schoolInfo?.principalName || 'Drs. H. Toufik Zaenal Mustofa, M.Pd.I';
 
   return (
@@ -308,9 +309,9 @@ const SlipHonorCard: React.FC<{
           <div className="text-slate-600">Kaplongan, {tanggalCetak}</div>
           <div className="font-semibold text-slate-800">Bendahara Sekolah</div>
           <div className={compact ? 'h-6' : 'h-9'}></div>
-          <div className="font-bold underline text-slate-900 truncate">{bendaharaName}</div>
-          {tarif.nipBendahara && tarif.nipBendahara !== '-' && (
-            <div className="text-[8.5px] text-slate-500">NIP: {tarif.nipBendahara}</div>
+          <div className="font-bold underline text-slate-900 truncate">{bendaharaIdentity.name}</div>
+          {bendaharaIdentity.nip && bendaharaIdentity.nip !== '-' && (
+            <div className="text-[8.5px] text-slate-500">NIP: {bendaharaIdentity.nip}</div>
           )}
         </div>
       </div>
@@ -331,6 +332,7 @@ export const SlipHonorGuruView: React.FC<SlipHonorGuruViewProps> = ({
 }) => {
   const isWaliKelas = activeRole === 'Wali Kelas';
   const tarif: HonorTarifSettings = honorSettings || DEFAULT_HONOR_TARIF;
+  const bendaharaIdentity = resolveBendaharaIdentity(honorSettings, schoolInfo);
 
   const [selectedPeriode, setSelectedPeriode] = useState<string>('Desember 2026');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -480,7 +482,12 @@ export const SlipHonorGuruView: React.FC<SlipHonorGuruViewProps> = ({
 
   const handleSaveTarifModal = (e: React.FormEvent) => {
     e.preventDefault();
-    onUpdateHonorSettings?.(draftTarif);
+    const normalizedTarif: HonorTarifSettings = {
+      ...draftTarif,
+      namaBendahara: draftTarif.namaBendahara.trim() || 'Bendahara SMA NU Kaplongan',
+      nipBendahara: draftTarif.nipBendahara.trim() || '-'
+    };
+    onUpdateHonorSettings?.(normalizedTarif);
     setIsTarifModalOpen(false);
     onShowToast('Tarif honorarium standar & identitas Bendahara berhasil disimpan!');
   };
@@ -793,8 +800,8 @@ export const SlipHonorGuruView: React.FC<SlipHonorGuruViewProps> = ({
                   <div>Kaplongan, {tanggalCetak}</div>
                   <div className="font-bold">Bendahara Sekolah</div>
                   <div className="h-16"></div>
-                  <div className="font-black underline uppercase">{tarif.namaBendahara || 'Bendahara SMA NU Kaplongan'}</div>
-                  <div className="text-[10px]">NIP. {tarif.nipBendahara || '-'}</div>
+                  <div className="font-black underline uppercase">{bendaharaIdentity.name}</div>
+                  <div className="text-[10px]">NIP. {bendaharaIdentity.nip}</div>
                 </div>
               </div>
             </div>
@@ -894,7 +901,11 @@ export const SlipHonorGuruView: React.FC<SlipHonorGuruViewProps> = ({
             <button
               type="button"
               onClick={() => {
-                setDraftTarif(tarif);
+                setDraftTarif({
+                  ...tarif,
+                  namaBendahara: bendaharaIdentity.isDefaultPlaceholder ? '' : bendaharaIdentity.name,
+                  nipBendahara: bendaharaIdentity.nip
+                });
                 setIsTarifModalOpen(true);
               }}
               className="px-3 py-1.5 rounded-xl bg-surface-container-low dark:bg-slate-800 hover:bg-surface-container dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"

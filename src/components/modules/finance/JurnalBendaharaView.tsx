@@ -11,7 +11,8 @@ import {
   KATEGORI_JURNAL_KAS_MASUK,
   KATEGORI_JURNAL_KAS_KELUAR,
   KATEGORI_KERJA_BENDAHARA,
-  computeSingleHonorTotals
+  computeSingleHonorTotals,
+  resolveBendaharaIdentity
 } from '../../../types/finance';
 import { KopSuratSlip, formatRupiah } from './SlipHonorGuruView';
 
@@ -23,6 +24,7 @@ interface JurnalBendaharaViewProps {
   honorOverrides?: Record<string, Partial<HonorTeacherOverride>>;
   jurnalKasList?: JurnalKasEntry[];
   jurnalKerjaBendahara?: JurnalKerjaBendaharaEntry[];
+  onUpdateHonorSettings?: (settings: HonorTarifSettings) => void;
   onUpdateJurnalKas?: (items: JurnalKasEntry[]) => void;
   onUpdateJurnalKerja?: (items: JurnalKerjaBendaharaEntry[]) => void;
   onShowToast: (msg: string) => void;
@@ -108,6 +110,7 @@ export const JurnalBendaharaView: React.FC<JurnalBendaharaViewProps> = ({
   honorOverrides = {},
   jurnalKasList = [],
   jurnalKerjaBendahara = [],
+  onUpdateHonorSettings,
   onUpdateJurnalKas,
   onUpdateJurnalKerja,
   onShowToast,
@@ -116,12 +119,18 @@ export const JurnalBendaharaView: React.FC<JurnalBendaharaViewProps> = ({
 }) => {
   const isWaliKelas = activeRole === 'Wali Kelas';
   const tarif = honorSettings || DEFAULT_HONOR_TARIF;
+  const bendaharaIdentity = resolveBendaharaIdentity(honorSettings, schoolInfo);
 
   const [activeTab, setActiveTab] = useState<'kas' | 'harian'>('kas');
   const [filterBulan, setFilterBulan] = useState<string>('ALL');
   const [filterJenis, setFilterJenis] = useState<'ALL' | 'Pemasukan' | 'Pengeluaran'>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isPrintPreview, setIsPrintPreview] = useState<boolean>(false);
+
+  // Modal State: Atur Nama & NIP Bendahara Sekolah
+  const [isBendaharaModalOpen, setIsBendaharaModalOpen] = useState<boolean>(false);
+  const [bendaharaNameDraft, setBendaharaNameDraft] = useState<string>('');
+  const [bendaharaNipDraft, setBendaharaNipDraft] = useState<string>('-');
 
   // Modal State: Input / Edit Jurnal Kas
   const [isKasModalOpen, setIsKasModalOpen] = useState<boolean>(false);
@@ -134,7 +143,7 @@ export const JurnalBendaharaView: React.FC<JurnalBendaharaViewProps> = ({
     uraian: '',
     nominal: 100000,
     metode: 'Tunai Kas',
-    penanggungJawab: tarif.namaBendahara || 'Bendahara SMA NU Kaplongan',
+    penanggungJawab: bendaharaIdentity.name,
     catatan: ''
   });
 
@@ -320,11 +329,125 @@ export const JurnalBendaharaView: React.FC<JurnalBendaharaViewProps> = ({
       uraian: '',
       nominal: 100000,
       metode: 'Tunai Kas',
-      penanggungJawab: tarif.namaBendahara || 'Bendahara SMA NU Kaplongan',
+      penanggungJawab: bendaharaIdentity.name,
       catatan: ''
     });
     setIsKasModalOpen(true);
   };
+
+  const openBendaharaModal = () => {
+    setBendaharaNameDraft(bendaharaIdentity.isDefaultPlaceholder ? '' : bendaharaIdentity.name);
+    setBendaharaNipDraft(bendaharaIdentity.nip || '-');
+    setIsBendaharaModalOpen(true);
+  };
+
+  const handleSaveBendahara = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onUpdateHonorSettings) return;
+    const cleanName = bendaharaNameDraft.trim() || 'Bendahara SMA NU Kaplongan';
+    const cleanNip = bendaharaNipDraft.trim() || '-';
+    onUpdateHonorSettings({
+      ...tarif,
+      namaBendahara: cleanName,
+      nipBendahara: cleanNip
+    });
+    setIsBendaharaModalOpen(false);
+    onShowToast(`Identitas Bendahara "${cleanName}" disimpan dan otomatis muncul di semua dokumen cetak.`);
+  };
+
+  const bendaharaModalNode = isBendaharaModalOpen ? (
+    <div className="no-print print:hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+      <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+        <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+          <div>
+            <h3 className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-1.5">
+              <span className="material-symbols-outlined text-base text-primary">badge</span>
+              <span>Atur Identitas Bendahara Sekolah</span>
+            </h3>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Tampil pada tanda tangan Jurnal BKU, Slip Honor Guru, dan Surat Keuangan.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsBendaharaModalOpen(false)}
+            className="text-slate-400 hover:text-slate-600 cursor-pointer"
+          >
+            <span className="material-symbols-outlined">close</span>
+          </button>
+        </div>
+
+        <form onSubmit={handleSaveBendahara} className="p-4 space-y-3 text-xs">
+          {gtkList.length > 0 && (
+            <div>
+              <label className="font-bold block mb-1 text-slate-600 dark:text-slate-300">
+                Pilih Cepat dari Master GTK (Opsional)
+              </label>
+              <select
+                value=""
+                onChange={(e) => {
+                  const selected = gtkList.find(g => g.id === e.target.value);
+                  if (selected) {
+                    setBendaharaNameDraft(selected.nama);
+                    setBendaharaNipDraft(selected.nipNuptk || '-');
+                  }
+                }}
+                className="w-full p-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold"
+              >
+                <option value="">-- Pilih PTK / Staf dari Dapodik Sekolah --</option>
+                {gtkList.map(g => (
+                  <option key={g.id} value={g.id}>
+                    {g.nama} ({g.jenisPtk || g.statusKepegawaian})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div>
+            <label className="font-bold block mb-1">Nama Lengkap &amp; Gelar Bendahara</label>
+            <input
+              type="text"
+              required
+              autoFocus
+              value={bendaharaNameDraft}
+              onChange={(e) => setBendaharaNameDraft(e.target.value)}
+              placeholder="Contoh: Siti Fatimah, S.E"
+              className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold"
+            />
+          </div>
+
+          <div>
+            <label className="font-bold block mb-1">NIP / NUPTK Bendahara</label>
+            <input
+              type="text"
+              value={bendaharaNipDraft}
+              onChange={(e) => setBendaharaNipDraft(e.target.value)}
+              placeholder="Isi '-' jika belum memiliki NIP/NUPTK"
+              className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono"
+            />
+          </div>
+
+          <div className="pt-3 flex justify-end gap-2 border-t border-slate-200 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => setIsBendaharaModalOpen(false)}
+              className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-semibold cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2 rounded-xl bg-primary hover:bg-primary-container text-white font-bold shadow-sm cursor-pointer flex items-center gap-1.5"
+            >
+              <span className="material-symbols-outlined text-base">save</span>
+              <span>Simpan Bendahara</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  ) : null;
 
   const openEditKasModal = (entry: JurnalKasEntry) => {
     setEditingKas(entry);
@@ -559,15 +682,35 @@ export const JurnalBendaharaView: React.FC<JurnalBendaharaViewProps> = ({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-2 shadow-sm cursor-pointer"
-          >
-            <span className="material-symbols-outlined text-base">print</span>
-            <span>Cetak / Simpan PDF (A4)</span>
-          </button>
+          <div className="flex items-center gap-2 flex-wrap">
+            {onUpdateHonorSettings && (
+              <button
+                type="button"
+                onClick={openBendaharaModal}
+                className="px-3.5 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                title="Ubah nama & NIP Bendahara pada tanda tangan"
+              >
+                <span className="material-symbols-outlined text-base">edit</span>
+                <span>
+                  {bendaharaIdentity.isDefaultPlaceholder
+                    ? 'Isi Nama Bendahara'
+                    : `Bendahara: ${bendaharaIdentity.name}`}
+                </span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-2 shadow-sm cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-base">print</span>
+              <span>Cetak / Simpan PDF (A4)</span>
+            </button>
+          </div>
         </div>
+
+        {bendaharaModalNode}
 
         <div id="printable-jurnal-bendahara" className="bg-white text-slate-900 rounded-2xl border border-surface-container shadow-md p-6 print:shadow-none print:border-none print:p-0 text-xs">
           <KopSuratSlip schoolInfo={schoolInfo} />
@@ -706,8 +849,8 @@ export const JurnalBendaharaView: React.FC<JurnalBendaharaViewProps> = ({
               <div>Kaplongan, {tanggalCetak}</div>
               <div className="font-bold">Bendahara Sekolah</div>
               <div className="h-16"></div>
-              <div className="font-black underline uppercase">{tarif.namaBendahara || 'Bendahara SMA NU Kaplongan'}</div>
-              <div className="text-[10px]">NIP. {tarif.nipBendahara || '-'}</div>
+              <div className="font-black underline uppercase">{bendaharaIdentity.name}</div>
+              <div className="text-[10px]">NIP. {bendaharaIdentity.nip}</div>
             </div>
           </div>
         </div>
@@ -812,11 +955,22 @@ export const JurnalBendaharaView: React.FC<JurnalBendaharaViewProps> = ({
           </div>
 
           <div className="p-4 rounded-2xl bg-surface-container-lowest dark:bg-slate-900 border border-surface-container/80 dark:border-slate-800 shadow-xs">
-            <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Bendahara Pelaksana</span>
-            <div className="text-base font-black text-emerald-700 dark:text-emerald-400 mt-2 truncate">
-              {tarif.namaBendahara || 'Bendahara SMA NU Kaplongan'}
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Bendahara Pelaksana</span>
+              {onUpdateHonorSettings && (
+                <button
+                  type="button"
+                  onClick={openBendaharaModal}
+                  className="text-[11px] font-bold text-primary hover:underline cursor-pointer"
+                >
+                  Ubah Nama
+                </button>
+              )}
             </div>
-            <div className="text-xs text-slate-500 mt-1">Disahkan Kepala SMA NU Kaplongan</div>
+            <div className="text-base font-black text-emerald-700 dark:text-emerald-400 mt-2 truncate">
+              {bendaharaIdentity.name}
+            </div>
+            <div className="text-xs text-slate-500 mt-1">NIP. {bendaharaIdentity.nip} • Disahkan Kepala Sekolah</div>
           </div>
         </div>
       )}
@@ -862,6 +1016,26 @@ export const JurnalBendaharaView: React.FC<JurnalBendaharaViewProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+            {onUpdateHonorSettings && (
+              <button
+                type="button"
+                onClick={openBendaharaModal}
+                className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+                  bendaharaIdentity.isDefaultPlaceholder
+                    ? 'bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300'
+                    : 'bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+                }`}
+                title="Atur Nama & NIP Bendahara Sekolah"
+              >
+                <span className="material-symbols-outlined text-sm text-primary">badge</span>
+                <span>
+                  {bendaharaIdentity.isDefaultPlaceholder
+                    ? 'Atur Nama Bendahara'
+                    : `Bendahara: ${bendaharaIdentity.name}`}
+                </span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={handleExportCsv}
@@ -1384,6 +1558,8 @@ export const JurnalBendaharaView: React.FC<JurnalBendaharaViewProps> = ({
           </div>
         </div>
       )}
+
+      {bendaharaModalNode}
     </div>
   );
 };
