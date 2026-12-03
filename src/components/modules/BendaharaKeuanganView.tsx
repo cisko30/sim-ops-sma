@@ -1080,44 +1080,44 @@ export const BendaharaKeuanganView: React.FC<BendaharaKeuanganViewProps> = ({
       {subType === 'tunggakan-dan-spp' && (
         <div className="p-5 rounded-2xl bg-surface-container-lowest dark:bg-slate-900 border border-surface-container/80 dark:border-slate-800 shadow-xs space-y-4">
           
-          {/* Top Control Bar: Baris 1: View Mode Switcher (Kiri) & Action Buttons (Kanan) */}
-          <div className="no-print flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 pb-3 border-b border-slate-200/80 dark:border-slate-800">
-            {/* Kiri: View Mode Toggle */}
-            <div className="flex flex-wrap rounded-xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700 w-fit max-w-full">
+          {/* Baris 1: Mode Tampilan (Kiri) & Tombol Aksi Utama (Kanan) */}
+          <div className="no-print flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pb-3 border-b border-slate-200/80 dark:border-slate-800">
+            {/* Kiri: View Mode Toggle (tetap 1 baris utuh) */}
+            <div className="inline-flex items-center rounded-xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700 w-fit shrink-0">
               <button
                 type="button"
                 onClick={() => setViewMode('ledger')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
                   viewMode === 'ledger'
                     ? 'bg-emerald-600 text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
                 }`}
               >
                 <span className="material-symbols-outlined text-sm">table_view</span>
-                <span>Format Buku Ledger Sekolah</span>
+                <span>Buku Ledger Sekolah</span>
               </button>
               <button
                 type="button"
                 onClick={() => setViewMode('compact')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
                   viewMode === 'compact'
                     ? 'bg-blue-600 text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
                 }`}
               >
                 <span className="material-symbols-outlined text-sm">list_alt</span>
-                <span>Tabel Ringkasan Kasir</span>
+                <span>Ringkasan Kasir</span>
               </button>
             </div>
 
-            {/* Kanan: Action Buttons (Wrap rapi dalam kontainer tanpa overflow) */}
-            <div className="flex items-center gap-2 flex-wrap xl:justify-end">
+            {/* Kanan: Tombol Aksi Utama */}
+            <div className="flex items-center gap-2 flex-wrap lg:justify-end">
               {!isWaliKelas && (
                 <button
                   type="button"
                   onClick={handleSyncWithBendaharaApp}
                   disabled={isCloudSyncing}
-                  className="px-2.5 py-1.5 rounded-xl bg-surface-container-low dark:bg-slate-800 hover:bg-surface-container dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold flex items-center gap-1 transition-all shadow-2xs cursor-pointer shrink-0 disabled:opacity-60"
+                  className="h-9 px-3 rounded-xl bg-surface-container-low dark:bg-slate-800 hover:bg-surface-container dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-all shadow-2xs cursor-pointer disabled:opacity-60"
                   title="Sinkronkan data kasir bendahara dengan database cloud & operator"
                 >
                   <span className={`material-symbols-outlined text-sm text-emerald-600 ${isCloudSyncing ? 'animate-spin' : ''}`}>
@@ -1131,7 +1131,7 @@ export const BendaharaKeuanganView: React.FC<BendaharaKeuanganViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsSyncModalOpen(true)}
-                  className="px-2.5 py-1.5 rounded-xl bg-surface-container-low dark:bg-slate-800 hover:bg-surface-container dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold flex items-center gap-1 transition-all shadow-2xs cursor-pointer shrink-0"
+                  className="h-9 px-3 rounded-xl bg-surface-container-low dark:bg-slate-800 hover:bg-surface-container dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-all shadow-2xs cursor-pointer"
                   title="Panel integrasi ekspor BKU dan tarif standar sekolah"
                 >
                   <span className="material-symbols-outlined text-sm text-primary dark:text-sky-400">hub</span>
@@ -1139,6 +1139,41 @@ export const BendaharaKeuanganView: React.FC<BendaharaKeuanganViewProps> = ({
                 </button>
               )}
 
+              <button
+                type="button"
+                onClick={handleExportCSV}
+                className="h-9 px-3 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 whitespace-nowrap transition-all shadow-xs cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-sm text-emerald-600">download</span>
+                <span>Ekspor CSV</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="h-9 px-3.5 rounded-xl bg-primary hover:bg-primary-container text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shadow-sm transition-all active:scale-95 cursor-pointer"
+                title="Cetak lembar buku ledger format A4 resmi"
+              >
+                <span className="material-symbols-outlined text-sm">print</span>
+                <span>Cetak Lembar A4</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Baris 2: Pencarian Siswa & Pilihan Format Tanda Tangan */}
+          <div className="no-print flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+            <div className="flex-1 relative min-w-0">
+              <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-base">search</span>
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cari nama siswa, NISN, atau NIPD..."
+                className="w-full h-9 pl-9 pr-4 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+              />
+            </div>
+
+            <div className="shrink-0">
               <SignatureFormatSelector
                 value={ledgerSigMode}
                 onChange={setLedgerSigMode}
@@ -1151,103 +1186,71 @@ export const BendaharaKeuanganView: React.FC<BendaharaKeuanganViewProps> = ({
                 ]}
                 compact
               />
-
-              <button
-                type="button"
-                onClick={handleExportCSV}
-                className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1 transition-all shadow-xs cursor-pointer shrink-0"
-              >
-                <span className="material-symbols-outlined text-sm text-emerald-600">download</span>
-                <span>Ekspor CSV</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="px-3 py-1.5 rounded-xl bg-primary hover:bg-primary-container text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all active:scale-95 cursor-pointer shrink-0"
-                title="Cetak lembar buku ledger format A4 resmi"
-              >
-                <span className="material-symbols-outlined text-sm">print</span>
-                <span>Cetak Lembar A4</span>
-              </button>
             </div>
           </div>
 
-          {/* Baris 2: Unified Filter & Search Bar */}
-          <div className="no-print flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
-            <div className="flex-1 relative min-w-[240px]">
-              <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-base">search</span>
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari nama siswa, NISN, atau NIPD..."
-                className="w-full pl-9 pr-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
-              />
-            </div>
-
-            <div className="flex items-center gap-2 flex-wrap">
-              {/* Periode Selector (Header Buku Ledger) */}
-              <div className="flex items-center gap-1 text-xs">
-                <span className="text-slate-500 dark:text-slate-400 font-medium">Periode:</span>
-                <select
-                  value={ledgerPeriode}
-                  onChange={(e) => setLedgerPeriode(e.target.value)}
-                  className="px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200 focus:outline-none"
-                >
-                  <option value="SAMPAI AGUSTUS 2026">SAMPAI AGUSTUS 2026</option>
-                  <option value="SAMPAI SEPTEMBER 2026">SAMPAI SEPTEMBER 2026</option>
-                  <option value="SAMPAI OKTOBER 2026">SAMPAI OKTOBER 2026</option>
-                  <option value="SAMPAI NOVEMBER 2026">SAMPAI NOVEMBER 2026</option>
-                  <option value="SAMPAI DESEMBER 2026">SAMPAI DESEMBER 2026</option>
-                  <option value="SEMESTER GANJIL 2026/2027">SEMESTER GANJIL 2026/2027</option>
-                </select>
-              </div>
-
-              {/* Kelas / Perkelas Filter */}
-              <div className="flex items-center gap-1 text-xs">
-                <span className="text-slate-500 dark:text-slate-400 font-bold">Kelas:</span>
-                <select
-                  value={selectedRombel}
-                  onChange={(e) => setSelectedRombel(e.target.value)}
-                  className="px-2.5 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-xs font-bold text-emerald-800 dark:text-emerald-200 focus:outline-none"
-                >
-                  <option value="Semua">Semua Kelas</option>
-                  {rombelOptions.map((r) => (
-                    <option key={r} value={r}>Kelas {r}</option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Status Filter */}
-              <div className="flex items-center gap-1 text-xs">
-                <span className="text-slate-500 dark:text-slate-400 font-medium">Status:</span>
-                <select
-                  value={selectedStatus}
-                  onChange={(e) => setSelectedStatus(e.target.value)}
-                  className="px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-200 focus:outline-none"
-                >
-                  <option value="Semua">Semua Status</option>
-                  <option value="Menunggak">Menunggak</option>
-                  <option value="Mencicil">Mencicil</option>
-                  <option value="Lunas">Lunas</option>
-                </select>
-              </div>
-
-              {/* Filter PIP Only Toggle */}
-              <button
-                type="button"
-                onClick={() => setFilterPipOnly(!filterPipOnly)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold border flex items-center gap-1.5 transition-all cursor-pointer ${
-                  filterPipOnly
-                    ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700'
-                    : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
-                }`}
+          {/* Baris 3: Grid 4 Kolom Filter Data Sejajar */}
+          <div className="no-print grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 p-2.5 rounded-xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800">
+            {/* Periode Selector */}
+            <div className="flex items-center gap-2 text-xs">
+              <span className="text-slate-500 dark:text-slate-400 font-semibold shrink-0">Periode:</span>
+              <select
+                value={ledgerPeriode}
+                onChange={(e) => setLedgerPeriode(e.target.value)}
+                className="flex-1 min-w-0 h-9 px-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200 focus:outline-none"
               >
-                <span className="material-symbols-outlined text-sm">account_balance_wallet</span>
-                <span>Penerima PIP</span>
-              </button>
+                <option value="SAMPAI AGUSTUS 2026">SAMPAI AGUSTUS 2026</option>
+                <option value="SAMPAI SEPTEMBER 2026">SAMPAI SEPTEMBER 2026</option>
+                <option value="SAMPAI OKTOBER 2026">SAMPAI OKTOBER 2026</option>
+                <option value="SAMPAI NOVEMBER 2026">SAMPAI NOVEMBER 2026</option>
+                <option value="SAMPAI DESEMBER 2026">SAMPAI DESEMBER 2026</option>
+                <option value="SEMESTER GANJIL 2026/2027">SEMESTER GANJIL 2026/2027</option>
+              </select>
             </div>
+
+            {/* Kelas / Rombel Filter */}
+            <div className="flex items-center gap-2 text-xs">
+              <span className="text-slate-500 dark:text-slate-400 font-semibold shrink-0">Kelas:</span>
+              <select
+                value={selectedRombel}
+                onChange={(e) => setSelectedRombel(e.target.value)}
+                className="flex-1 min-w-0 h-9 px-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-xs font-bold text-emerald-800 dark:text-emerald-200 focus:outline-none"
+              >
+                <option value="Semua">Semua Kelas</option>
+                {rombelOptions.map((r) => (
+                  <option key={r} value={r}>Kelas {r}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* Status Filter */}
+            <div className="flex items-center gap-2 text-xs">
+              <span className="text-slate-500 dark:text-slate-400 font-semibold shrink-0">Status:</span>
+              <select
+                value={selectedStatus}
+                onChange={(e) => setSelectedStatus(e.target.value)}
+                className="flex-1 min-w-0 h-9 px-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-200 focus:outline-none"
+              >
+                <option value="Semua">Semua Status</option>
+                <option value="Menunggak">Menunggak</option>
+                <option value="Mencicil">Mencicil</option>
+                <option value="Lunas">Lunas</option>
+              </select>
+            </div>
+
+            {/* Filter PIP Only Toggle */}
+            <button
+              type="button"
+              onClick={() => setFilterPipOnly(!filterPipOnly)}
+              className={`h-9 w-full px-3 rounded-xl text-xs font-semibold border flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                filterPipOnly
+                  ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700'
+                  : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              <span className="material-symbols-outlined text-sm">account_balance_wallet</span>
+              <span>{filterPipOnly ? 'Filter: Penerima PIP' : 'Penerima PIP'}</span>
+            </button>
           </div>
 
           {/* PRINT-ONLY OFFICIAL KOP SURAT (SESUAI ATURAN GEMINI.md) */}
