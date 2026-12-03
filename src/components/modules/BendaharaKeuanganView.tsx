@@ -1081,9 +1081,9 @@ export const BendaharaKeuanganView: React.FC<BendaharaKeuanganViewProps> = ({
         <div className="p-5 rounded-2xl bg-surface-container-lowest dark:bg-slate-900 border border-surface-container/80 dark:border-slate-800 shadow-xs space-y-4">
           
           {/* Top Control Bar: Baris 1: View Mode Switcher (Kiri) & Action Buttons (Kanan) */}
-          <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-slate-200/80 dark:border-slate-800">
+          <div className="no-print flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 pb-3 border-b border-slate-200/80 dark:border-slate-800">
             {/* Kiri: View Mode Toggle */}
-            <div className="flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700 w-fit shrink-0">
+            <div className="flex flex-wrap rounded-xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700 w-fit max-w-full">
               <button
                 type="button"
                 onClick={() => setViewMode('ledger')}
@@ -1110,8 +1110,8 @@ export const BendaharaKeuanganView: React.FC<BendaharaKeuanganViewProps> = ({
               </button>
             </div>
 
-            {/* Kanan: Action Buttons (Selaras 1 Baris Rapih Tanpa Wrapping) */}
-            <div className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap shrink-0">
+            {/* Kanan: Action Buttons (Wrap rapi dalam kontainer tanpa overflow) */}
+            <div className="flex items-center gap-2 flex-wrap xl:justify-end">
               {!isWaliKelas && (
                 <button
                   type="button"
@@ -1174,8 +1174,8 @@ export const BendaharaKeuanganView: React.FC<BendaharaKeuanganViewProps> = ({
           </div>
 
           {/* Baris 2: Unified Filter & Search Bar */}
-          <div className="no-print flex flex-col md:flex-row md:items-center justify-between gap-2.5">
-            <div className="flex-1 relative min-w-[200px]">
+          <div className="no-print flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+            <div className="flex-1 relative min-w-[240px]">
               <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-base">search</span>
               <input
                 type="text"
@@ -1279,14 +1279,14 @@ export const BendaharaKeuanganView: React.FC<BendaharaKeuanganViewProps> = ({
             </div>
 
             {/* Subheader: Kelas & Wali Kelas */}
-            <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-bold">
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-6 gap-y-1.5 px-1 text-xs font-bold">
               <div className="flex items-center gap-2">
-                <span className="text-slate-500 dark:text-slate-400 w-24">Kelas</span>
-                <span className="font-mono text-slate-900 dark:text-slate-100 text-sm font-black">: {selectedRombel}</span>
+                <span className="text-slate-500 dark:text-slate-400">Kelas:</span>
+                <span className="font-mono text-slate-900 dark:text-slate-100 text-sm font-black">{selectedRombel}</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-slate-500 dark:text-slate-400 w-24">Wali Kelas</span>
-                <span className="text-slate-900 dark:text-slate-100 text-sm font-black uppercase">: {activeWaliKelasName}</span>
+                <span className="text-slate-500 dark:text-slate-400">Wali Kelas:</span>
+                <span className="text-slate-900 dark:text-slate-100 text-sm font-black uppercase">{activeWaliKelasName}</span>
               </div>
             </div>
           </div>

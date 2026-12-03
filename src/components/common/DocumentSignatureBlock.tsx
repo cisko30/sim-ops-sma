@@ -88,8 +88,8 @@ export const SignatureFormatSelector: React.FC<SignatureFormatSelectorProps> = (
     : SIGNATURE_FORMAT_OPTIONS;
 
   return (
-    <div className="no-print print:hidden flex items-center gap-1.5 flex-wrap">
-      <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1">
+    <div className="no-print print:hidden flex items-center gap-1.5 flex-wrap max-w-full">
+      <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1 shrink-0">
         <span className="material-symbols-outlined text-sm text-primary dark:text-sky-400">draw</span>
         <span>Format TTD:</span>
       </span>
@@ -97,13 +97,13 @@ export const SignatureFormatSelector: React.FC<SignatureFormatSelectorProps> = (
         value={value}
         onChange={(e) => onChange(e.target.value as SignatureFormatMode)}
         className={`rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-bold text-slate-800 dark:text-slate-100 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/20 ${
-          compact ? 'px-2.5 py-1.5 text-[11px]' : 'px-3 py-2 text-xs'
+          compact ? 'px-2.5 py-1.5 text-[11px] max-w-[205px]' : 'px-3 py-2 text-xs'
         }`}
         title="Sesuaikan pejabat penanda tangan pada berkas/surat ini"
       >
         {options.map((opt) => (
           <option key={opt.id} value={opt.id}>
-            {opt.label}
+            {compact ? opt.shortLabel : opt.label}
           </option>
         ))}
       </select>

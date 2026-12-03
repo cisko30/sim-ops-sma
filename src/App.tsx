@@ -1531,7 +1531,7 @@ export const App: React.FC = () => {
       />
 
       {/* Main Content Area */}
-      <div className="lg:pl-72 flex flex-col min-h-screen transition-all">
+      <div className="lg:pl-72 flex flex-col min-h-screen min-w-0 transition-all">
         {/* Header */}
         <Header
           schoolInfo={schoolInfo}
@@ -1557,8 +1557,8 @@ export const App: React.FC = () => {
         />
 
         {/* Page Main */}
-        <main className="w-full pt-20 px-4 sm:px-6 lg:px-gutter-desktop flex-1 bg-background">
-          <div className="flex flex-col w-full pb-space-xl max-w-7xl mx-auto">
+        <main className="w-full pt-20 px-4 sm:px-6 lg:px-gutter-desktop flex-1 min-w-0 bg-background">
+          <div className="flex flex-col w-full min-w-0 pb-space-xl max-w-7xl mx-auto">
 
             {/* Page Header & Action Bar (Hidden completely on Laporan Kedinasan) */}
             {currentPath !== 'laporan-dan-review-jurnal' && (
