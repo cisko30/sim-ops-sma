@@ -31,6 +31,8 @@ export interface HonorSlipItem {
   potonganAbsensi: number;
   potonganKoperasi: number;
   potonganBpjsLain: number;
+  potonganDansos: number;
+  potonganBaju: number;
   totalPotongan: number;
   honorBersih: number;
   statusBayar: 'Sudah Dibayar' | 'Belum Dibayar';
@@ -80,6 +82,33 @@ function getPeriodCode(periode: string): string {
 export function formatRupiah(val: number): string {
   return `Rp ${Math.round(val).toLocaleString('id-ID')}`;
 }
+
+/**
+ * Input nominal Rupiah dengan pemformatan ribuan otomatis (mis. 51.500)
+ * agar input angka pecahan ratusan seperti 51.500 dapat diketik langsung
+ * tanpa terblokir validasi HTML input[type=number] step.
+ */
+const RupiahInput: React.FC<{
+  value: number;
+  onChange: (val: number) => void;
+  className?: string;
+  placeholder?: string;
+}> = ({ value, onChange, className = '', placeholder = '0' }) => {
+  const numeric = Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0;
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      value={numeric === 0 ? '' : numeric.toLocaleString('id-ID')}
+      placeholder={placeholder}
+      onChange={(e) => {
+        const digits = e.target.value.replace(/[^0-9]/g, '');
+        onChange(digits ? parseInt(digits, 10) : 0);
+      }}
+      className={className}
+    />
+  );
+};
 
 /**
  * Kop Surat Resmi SMA NU Kaplongan untuk Dokumen Slip & Rekap Keuangan
@@ -257,6 +286,18 @@ const SlipHonorCard: React.FC<{
                   <td className={`${compact ? 'px-2 py-0.5' : 'px-3 py-1.5'} text-slate-700`}>BPJS / Infaq / Lainnya</td>
                   <td className={`${compact ? 'px-2 py-0.5' : 'px-3 py-1.5'} text-right font-mono font-semibold text-slate-900 whitespace-nowrap`}>
                     {formatRupiah(item.potonganBpjsLain)}
+                  </td>
+                </tr>
+                <tr>
+                  <td className={`${compact ? 'px-2 py-0.5' : 'px-3 py-1.5'} text-slate-700`}>Potongan Dansos (Dana Sosial)</td>
+                  <td className={`${compact ? 'px-2 py-0.5' : 'px-3 py-1.5'} text-right font-mono font-semibold text-slate-900 whitespace-nowrap`}>
+                    {formatRupiah(item.potonganDansos)}
+                  </td>
+                </tr>
+                <tr>
+                  <td className={`${compact ? 'px-2 py-0.5' : 'px-3 py-1.5'} text-slate-700`}>Potongan Baju / Seragam</td>
+                  <td className={`${compact ? 'px-2 py-0.5' : 'px-3 py-1.5'} text-right font-mono font-semibold text-slate-900 whitespace-nowrap`}>
+                    {formatRupiah(item.potonganBaju)}
                   </td>
                 </tr>
                 <tr>
@@ -519,6 +560,8 @@ export const SlipHonorGuruView: React.FC<SlipHonorGuruViewProps> = ({
       potonganAbsensi: item.potonganAbsensi,
       potonganKoperasi: item.potonganKoperasi,
       potonganBpjsLain: item.potonganBpjsLain,
+      potonganDansos: item.potonganDansos,
+      potonganBaju: item.potonganBaju,
       statusBayar: ov.statusBayar || item.statusBayar,
       metodeBayar: ov.metodeBayar || item.metodeBayar,
       catatan: ov.catatan || item.catatan
@@ -528,12 +571,27 @@ export const SlipHonorGuruView: React.FC<SlipHonorGuruViewProps> = ({
   const handleSaveEditGuru = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingGtkItem) return;
+    const prevOv = honorOverrides[overrideKey(selectedPeriode, editingGtkItem.gtk.id)] || {};
     const gtkDefaultJtm = Number(editingGtkItem.gtk.jtmTatapMuka) || 0;
     const customJtm = draftOverride.jtmDibayar === gtkDefaultJtm ? undefined : draftOverride.jtmDibayar;
+
+    // Jika belum pernah di-override & nilainya masih sama dengan default tarif global, biarkan undefined agar mengikuti perubahan tarif standar
+    const defaultDansos = tarif.potonganDansosDefault || 0;
+    const defaultBaju = tarif.potonganBajuDefault || 0;
+    const customDansos =
+      prevOv.potonganDansos === undefined && draftOverride.potonganDansos === defaultDansos
+        ? undefined
+        : draftOverride.potonganDansos;
+    const customBaju =
+      prevOv.potonganBaju === undefined && draftOverride.potonganBaju === defaultBaju
+        ? undefined
+        : draftOverride.potonganBaju;
 
     updateSingleOverride(editingGtkItem.gtk.id, {
       ...draftOverride,
       jtmDibayar: customJtm,
+      potonganDansos: customDansos,
+      potonganBaju: customBaju,
       tanggalBayar: draftOverride.statusBayar === 'Sudah Dibayar' ? new Date().toISOString().slice(0, 10) : '-'
     });
     onShowToast(`Rincian honor "${editingGtkItem.gtk.nama}" disimpan! (Jam Data Master GTK tetap ${gtkDefaultJtm} JP)`);
@@ -549,7 +607,7 @@ export const SlipHonorGuruView: React.FC<SlipHonorGuruViewProps> = ({
       'No', 'No Slip', 'Periode', 'Nama PTK', 'NIP/NUPTK', 'Status', 'JTM Dibayar',
       'Hari Hadir', 'Honor Mengajar', 'Tunjangan Jabatan', 'Tunjangan Yayasan',
       'Uang Transport', 'Insentif/Bonus', 'Total Bruto', 'Potongan Koperasi',
-      'Potongan BPJS/Lain', 'Potongan Absensi', 'Total Potongan', 'Honor Bersih',
+      'Potongan BPJS/Lain', 'Potongan Dansos', 'Potongan Baju', 'Potongan Absensi', 'Total Potongan', 'Honor Bersih',
       'Status Bayar', 'Metode'
     ];
     const rows = filteredItems.map((i, idx) => [
@@ -569,6 +627,8 @@ export const SlipHonorGuruView: React.FC<SlipHonorGuruViewProps> = ({
       i.totalPenerimaan,
       i.potonganKoperasi,
       i.potonganBpjsLain,
+      i.potonganDansos,
+      i.potonganBaju,
       i.potonganAbsensi,
       i.totalPotongan,
       i.honorBersih,
@@ -782,7 +842,18 @@ export const SlipHonorGuruView: React.FC<SlipHonorGuruViewProps> = ({
                         <td className="border border-slate-700 py-2 px-1.5 text-center font-mono">{i.jumlahHadir} hr</td>
                         <td className="border border-slate-700 py-2 px-2 text-right font-mono">{i.totalPenerimaan.toLocaleString('id-ID')}</td>
                         <td className="border border-slate-700 py-2 px-2 text-right font-mono text-rose-700">
-                          {i.totalPotongan > 0 ? i.totalPotongan.toLocaleString('id-ID') : '-'}
+                          {i.totalPotongan > 0 ? (
+                            <div>
+                              <div>{i.totalPotongan.toLocaleString('id-ID')}</div>
+                              {(i.potonganDansos > 0 || i.potonganBaju > 0) && (
+                                <div className="text-[8px] font-sans text-slate-500 leading-tight">
+                                  {i.potonganDansos > 0 ? `Dansos ${(i.potonganDansos).toLocaleString('id-ID')}` : ''}
+                                  {i.potonganDansos > 0 && i.potonganBaju > 0 ? ' • ' : ''}
+                                  {i.potonganBaju > 0 ? `Baju ${(i.potonganBaju).toLocaleString('id-ID')}` : ''}
+                                </div>
+                              )}
+                            </div>
+                          ) : '-'}
                         </td>
                         <td className="border border-slate-700 py-2 px-2 text-right font-mono font-black text-slate-950">
                           Rp {i.honorBersih.toLocaleString('id-ID')}
@@ -1095,7 +1166,19 @@ export const SlipHonorGuruView: React.FC<SlipHonorGuruViewProps> = ({
                       {formatRupiah(item.totalPenerimaan)}
                     </td>
                     <td className="py-3 px-3 text-right font-mono text-rose-600 dark:text-rose-400 whitespace-nowrap">
-                      {item.totalPotongan > 0 ? `- ${formatRupiah(item.totalPotongan)}` : '-'}
+                      {item.totalPotongan > 0 ? (
+                        <div>
+                          <div>- {formatRupiah(item.totalPotongan)}</div>
+                          {(item.potonganDansos > 0 || item.potonganBaju > 0) && (
+                            <div className="text-[10px] font-sans text-rose-500/80 dark:text-rose-300/80">
+                              {[
+                                item.potonganDansos > 0 ? `Dansos ${item.potonganDansos.toLocaleString('id-ID')}` : '',
+                                item.potonganBaju > 0 ? `Baju ${item.potonganBaju.toLocaleString('id-ID')}` : ''
+                              ].filter(Boolean).join(' • ')}
+                            </div>
+                          )}
+                        </div>
+                      ) : '-'}
                     </td>
                     <td className="py-3 px-3 text-right font-mono font-black text-emerald-700 dark:text-emerald-400 whitespace-nowrap text-sm">
                       {formatRupiah(item.honorBersih)}
@@ -1177,24 +1260,30 @@ export const SlipHonorGuruView: React.FC<SlipHonorGuruViewProps> = ({
             <form onSubmit={handleSaveTarifModal} className="space-y-4 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Honor / JP (Rp)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    step={1000}
+                  <div className="flex items-center justify-between gap-1 mb-1">
+                    <label className="font-bold text-slate-700 dark:text-slate-300">Honor / JP (Rp)</label>
+                    {draftTarif.honorPerJtm !== 51500 && (
+                      <button
+                        type="button"
+                        onClick={() => setDraftTarif({ ...draftTarif, honorPerJtm: 51500 })}
+                        className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                      >
+                        Pakai 51.500
+                      </button>
+                    )}
+                  </div>
+                  <RupiahInput
                     value={draftTarif.honorPerJtm}
-                    onChange={(e) => setDraftTarif({ ...draftTarif, honorPerJtm: Number(e.target.value) })}
+                    onChange={(val) => setDraftTarif({ ...draftTarif, honorPerJtm: val })}
+                    placeholder="51.500"
                     className="w-full p-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold"
                   />
                 </div>
                 <div>
                   <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Transport / Hadir (Rp)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    step={1000}
+                  <RupiahInput
                     value={draftTarif.transportPerHadir}
-                    onChange={(e) => setDraftTarif({ ...draftTarif, transportPerHadir: Number(e.target.value) })}
+                    onChange={(val) => setDraftTarif({ ...draftTarif, transportPerHadir: val })}
                     className="w-full p-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold"
                   />
                 </div>
@@ -1214,68 +1303,71 @@ export const SlipHonorGuruView: React.FC<SlipHonorGuruViewProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 <div>
                   <label className="font-semibold text-slate-600 dark:text-slate-300 block mb-1">Tunj. Kepala Sekolah (Rp)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    step={10000}
+                  <RupiahInput
                     value={draftTarif.tunjanganKepsek}
-                    onChange={(e) => setDraftTarif({ ...draftTarif, tunjanganKepsek: Number(e.target.value) })}
+                    onChange={(val) => setDraftTarif({ ...draftTarif, tunjanganKepsek: val })}
                     className="w-full p-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
                   />
                 </div>
                 <div>
                   <label className="font-semibold text-slate-600 dark:text-slate-300 block mb-1">Tunj. Waka (12 JP) (Rp)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    step={10000}
+                  <RupiahInput
                     value={draftTarif.tunjanganWaka}
-                    onChange={(e) => setDraftTarif({ ...draftTarif, tunjanganWaka: Number(e.target.value) })}
+                    onChange={(val) => setDraftTarif({ ...draftTarif, tunjanganWaka: val })}
                     className="w-full p-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
                   />
                 </div>
                 <div>
                   <label className="font-semibold text-slate-600 dark:text-slate-300 block mb-1">Tunj. Ka Lab/Perpus (Rp)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    step={10000}
+                  <RupiahInput
                     value={draftTarif.tunjanganKepalaLabPerpus}
-                    onChange={(e) => setDraftTarif({ ...draftTarif, tunjanganKepalaLabPerpus: Number(e.target.value) })}
+                    onChange={(val) => setDraftTarif({ ...draftTarif, tunjanganKepalaLabPerpus: val })}
                     className="w-full p-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
                   />
                 </div>
                 <div>
                   <label className="font-semibold text-slate-600 dark:text-slate-300 block mb-1">Tunj. Wali Kelas (Rp)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    step={10000}
+                  <RupiahInput
                     value={draftTarif.tunjanganWaliKelas}
-                    onChange={(e) => setDraftTarif({ ...draftTarif, tunjanganWaliKelas: Number(e.target.value) })}
+                    onChange={(val) => setDraftTarif({ ...draftTarif, tunjanganWaliKelas: val })}
                     className="w-full p-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
                   />
                 </div>
                 <div>
                   <label className="font-semibold text-slate-600 dark:text-slate-300 block mb-1">Honor Pokok Tendik/OPS (Rp)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    step={10000}
+                  <RupiahInput
                     value={draftTarif.tunjanganOperator}
-                    onChange={(e) => setDraftTarif({ ...draftTarif, tunjanganOperator: Number(e.target.value) })}
+                    onChange={(val) => setDraftTarif({ ...draftTarif, tunjanganOperator: val })}
                     className="w-full p-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
                   />
                 </div>
                 <div>
                   <label className="font-semibold text-slate-600 dark:text-slate-300 block mb-1">Tunj. Yayasan GTY (Rp)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    step={10000}
+                  <RupiahInput
                     value={draftTarif.tunjanganYayasanGty}
-                    onChange={(e) => setDraftTarif({ ...draftTarif, tunjanganYayasanGty: Number(e.target.value) })}
+                    onChange={(val) => setDraftTarif({ ...draftTarif, tunjanganYayasanGty: val })}
                     className="w-full p-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                  />
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-800/40 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="font-semibold text-rose-800 dark:text-rose-300 block mb-1">Potongan Dansos Default / Guru (Rp)</label>
+                  <RupiahInput
+                    value={draftTarif.potonganDansosDefault ?? 0}
+                    onChange={(val) => setDraftTarif({ ...draftTarif, potonganDansosDefault: val })}
+                    placeholder="0 (Opsional berlaku semua PTK)"
+                    className="w-full p-2 rounded-xl border border-rose-200 dark:border-rose-800 bg-white dark:bg-slate-900 font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-rose-800 dark:text-rose-300 block mb-1">Potongan Baju / Seragam Default (Rp)</label>
+                  <RupiahInput
+                    value={draftTarif.potonganBajuDefault ?? 0}
+                    onChange={(val) => setDraftTarif({ ...draftTarif, potonganBajuDefault: val })}
+                    placeholder="0 (Opsional atau atur per guru)"
+                    className="w-full p-2 rounded-xl border border-rose-200 dark:border-rose-800 bg-white dark:bg-slate-900 font-semibold"
                   />
                 </div>
               </div>
@@ -1410,70 +1502,68 @@ export const SlipHonorGuruView: React.FC<SlipHonorGuruViewProps> = ({
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="font-semibold text-slate-600 dark:text-slate-300 block mb-1">Tunj. Jabatan (Rp)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    step={5000}
+                  <RupiahInput
                     value={draftOverride.tunjanganJabatan ?? 0}
-                    onChange={(e) => setDraftOverride({ ...draftOverride, tunjanganJabatan: Number(e.target.value) })}
+                    onChange={(val) => setDraftOverride({ ...draftOverride, tunjanganJabatan: val })}
                     className="w-full p-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
                   />
                 </div>
                 <div>
                   <label className="font-semibold text-slate-600 dark:text-slate-300 block mb-1">Tunj. Yayasan (Rp)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    step={5000}
+                  <RupiahInput
                     value={draftOverride.tunjanganYayasan ?? 0}
-                    onChange={(e) => setDraftOverride({ ...draftOverride, tunjanganYayasan: Number(e.target.value) })}
+                    onChange={(val) => setDraftOverride({ ...draftOverride, tunjanganYayasan: val })}
                     className="w-full p-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
                   />
                 </div>
                 <div>
                   <label className="font-semibold text-slate-600 dark:text-slate-300 block mb-1">Insentif / Panitia (Rp)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    step={5000}
+                  <RupiahInput
                     value={draftOverride.tunjanganKinerjaBonus ?? 0}
-                    onChange={(e) => setDraftOverride({ ...draftOverride, tunjanganKinerjaBonus: Number(e.target.value) })}
+                    onChange={(val) => setDraftOverride({ ...draftOverride, tunjanganKinerjaBonus: val })}
                     className="w-full p-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3 p-3 rounded-xl bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-800/40">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3 rounded-xl bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-800/40">
                 <div>
                   <label className="font-semibold text-rose-800 dark:text-rose-300 block mb-1">Pot. Koperasi (Rp)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    step={5000}
+                  <RupiahInput
                     value={draftOverride.potonganKoperasi ?? 0}
-                    onChange={(e) => setDraftOverride({ ...draftOverride, potonganKoperasi: Number(e.target.value) })}
+                    onChange={(val) => setDraftOverride({ ...draftOverride, potonganKoperasi: val })}
                     className="w-full p-2 rounded-xl border border-rose-200 dark:border-rose-800 bg-white dark:bg-slate-900"
                   />
                 </div>
                 <div>
                   <label className="font-semibold text-rose-800 dark:text-rose-300 block mb-1">Pot. BPJS/Infaq (Rp)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    step={5000}
+                  <RupiahInput
                     value={draftOverride.potonganBpjsLain ?? 0}
-                    onChange={(e) => setDraftOverride({ ...draftOverride, potonganBpjsLain: Number(e.target.value) })}
+                    onChange={(val) => setDraftOverride({ ...draftOverride, potonganBpjsLain: val })}
+                    className="w-full p-2 rounded-xl border border-rose-200 dark:border-rose-800 bg-white dark:bg-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-rose-800 dark:text-rose-300 block mb-1">Pot. Dansos (Rp)</label>
+                  <RupiahInput
+                    value={draftOverride.potonganDansos ?? 0}
+                    onChange={(val) => setDraftOverride({ ...draftOverride, potonganDansos: val })}
+                    className="w-full p-2 rounded-xl border border-rose-200 dark:border-rose-800 bg-white dark:bg-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-rose-800 dark:text-rose-300 block mb-1">Pot. Baju / Seragam (Rp)</label>
+                  <RupiahInput
+                    value={draftOverride.potonganBaju ?? 0}
+                    onChange={(val) => setDraftOverride({ ...draftOverride, potonganBaju: val })}
                     className="w-full p-2 rounded-xl border border-rose-200 dark:border-rose-800 bg-white dark:bg-slate-900"
                   />
                 </div>
                 <div>
                   <label className="font-semibold text-rose-800 dark:text-rose-300 block mb-1">Pot. Absensi (Rp)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    step={5000}
+                  <RupiahInput
                     value={draftOverride.potonganAbsensi ?? 0}
-                    onChange={(e) => setDraftOverride({ ...draftOverride, potonganAbsensi: Number(e.target.value) })}
+                    onChange={(val) => setDraftOverride({ ...draftOverride, potonganAbsensi: val })}
                     className="w-full p-2 rounded-xl border border-rose-200 dark:border-rose-800 bg-white dark:bg-slate-900"
                   />
                 </div>
@@ -1515,6 +1605,26 @@ export const SlipHonorGuruView: React.FC<SlipHonorGuruViewProps> = ({
                   className="w-full p-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
                 />
               </div>
+
+              {(() => {
+                const preview = computeSingleHonorTotals(editingGtkItem.gtk, tarif, draftOverride);
+                return (
+                  <div className="p-3 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <div>
+                      <span className="text-slate-600 dark:text-slate-400">Bruto ({preview.jtmDibayar} JP × Rp {tarif.honorPerJtm.toLocaleString('id-ID')}): </span>
+                      <b className="font-mono text-slate-900 dark:text-slate-100">{formatRupiah(preview.totalPenerimaan)}</b>
+                    </div>
+                    <div>
+                      <span className="text-rose-700 dark:text-rose-300">Potongan: </span>
+                      <b className="font-mono text-rose-700 dark:text-rose-300">- {formatRupiah(preview.totalPotongan)}</b>
+                    </div>
+                    <div>
+                      <span className="text-emerald-800 dark:text-emerald-300 font-bold">Bersih: </span>
+                      <b className="font-mono text-emerald-800 dark:text-emerald-300 text-xs">{formatRupiah(preview.honorBersih)}</b>
+                    </div>
+                  </div>
+                );
+              })()}
 
               <div className="pt-3 flex items-center justify-end gap-2 border-t border-slate-200 dark:border-slate-800">
                 <button

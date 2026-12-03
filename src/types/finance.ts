@@ -96,6 +96,8 @@ export interface HonorTarifSettings {
   tunjanganOperator: number;
   tunjanganKepsek: number;
   tunjanganYayasanGty: number;
+  potonganDansosDefault?: number;
+  potonganBajuDefault?: number;
   namaBendahara: string;
   nipBendahara: string;
   tanggalCetakDefault: string;
@@ -113,6 +115,8 @@ export interface HonorTeacherOverride {
   potonganAbsensi?: number;
   potonganKoperasi?: number;
   potonganBpjsLain?: number;
+  potonganDansos?: number;
+  potonganBaju?: number;
   catatan?: string;
   statusBayar?: 'Sudah Dibayar' | 'Belum Dibayar';
   tanggalBayar?: string;
@@ -120,7 +124,7 @@ export interface HonorTeacherOverride {
 }
 
 export const DEFAULT_HONOR_TARIF: HonorTarifSettings = {
-  honorPerJtm: 40000,
+  honorPerJtm: 51500,
   transportPerHadir: 15000,
   hariEfektifDefault: 22,
   tunjanganWaka: 500000,
@@ -130,6 +134,8 @@ export const DEFAULT_HONOR_TARIF: HonorTarifSettings = {
   tunjanganOperator: 600000,
   tunjanganKepsek: 1500000,
   tunjanganYayasanGty: 150000,
+  potonganDansosDefault: 0,
+  potonganBajuDefault: 0,
   namaBendahara: 'Bendahara SMA NU Kaplongan',
   nipBendahara: '-',
   tanggalCetakDefault: ''
@@ -324,7 +330,9 @@ export function computeSingleHonorTotals(
   const potonganAbsensi = ov.potonganAbsensi || 0;
   const potonganKoperasi = ov.potonganKoperasi || 0;
   const potonganBpjsLain = ov.potonganBpjsLain || 0;
-  const totalPotongan = potonganAbsensi + potonganKoperasi + potonganBpjsLain;
+  const potonganDansos = ov.potonganDansos !== undefined ? ov.potonganDansos : (tarif.potonganDansosDefault || 0);
+  const potonganBaju = ov.potonganBaju !== undefined ? ov.potonganBaju : (tarif.potonganBajuDefault || 0);
+  const totalPotongan = potonganAbsensi + potonganKoperasi + potonganBpjsLain + potonganDansos + potonganBaju;
   const honorBersih = Math.max(0, totalPenerimaan - totalPotongan);
 
   return {
@@ -340,6 +348,8 @@ export function computeSingleHonorTotals(
     potonganAbsensi,
     potonganKoperasi,
     potonganBpjsLain,
+    potonganDansos,
+    potonganBaju,
     totalPotongan,
     honorBersih
   };

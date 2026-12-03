@@ -424,7 +424,7 @@ export const App: React.FC = () => {
     } catch (e) { console.error(e); }
     return [];
   });
-  
+
   // Cloud Sync state (Supabase PostgreSQL Cloud + Cloudflare Pages KV Fallback)
   const [isCloudSyncing, setIsCloudSyncing] = useState<boolean>(false);
   const [cloudSyncedAt, setCloudSyncedAt] = useState<string | null>(null);
@@ -491,15 +491,15 @@ export const App: React.FC = () => {
 
       const cleanedSiswa = Array.isArray(cloudData.siswaList)
         ? cloudData.siswaList.map((s: SiswaItem) => {
-            let cleanRombel = (s.rombel || '').replace(/\s*\(Fase\s+[EF]\)/gi, '').trim();
-            if (cleanRombel === 'X-A' || cleanRombel === 'X A') cleanRombel = 'X-1';
-            if (cleanRombel === 'X-B' || cleanRombel === 'X B' || cleanRombel.startsWith('X-B')) cleanRombel = 'X-2';
-            if (cleanRombel.startsWith('XI-MIPA 1')) cleanRombel = 'XI-1';
-            if (cleanRombel.startsWith('XI-MIPA 2')) cleanRombel = 'XI-2';
-            if (cleanRombel.startsWith('XII-MIPA 1')) cleanRombel = 'XII-1';
-            if (cleanRombel.startsWith('XII-IPS 1')) cleanRombel = 'XII-2';
-            return { ...s, rombel: cleanRombel };
-          })
+          let cleanRombel = (s.rombel || '').replace(/\s*\(Fase\s+[EF]\)/gi, '').trim();
+          if (cleanRombel === 'X-A' || cleanRombel === 'X A') cleanRombel = 'X-1';
+          if (cleanRombel === 'X-B' || cleanRombel === 'X B' || cleanRombel.startsWith('X-B')) cleanRombel = 'X-2';
+          if (cleanRombel.startsWith('XI-MIPA 1')) cleanRombel = 'XI-1';
+          if (cleanRombel.startsWith('XI-MIPA 2')) cleanRombel = 'XI-2';
+          if (cleanRombel.startsWith('XII-MIPA 1')) cleanRombel = 'XII-1';
+          if (cleanRombel.startsWith('XII-IPS 1')) cleanRombel = 'XII-2';
+          return { ...s, rombel: cleanRombel };
+        })
         : siswaList;
 
       const cleanedRombel = Array.isArray(cloudData.rombelList)
@@ -679,7 +679,7 @@ export const App: React.FC = () => {
     else if (kvSuccess) setSyncEngine('kv');
 
     lastCloudTimestampRef.current = payload.updatedAt;
-    try { localStorage.setItem('simops_last_sync_time', payload.updatedAt); } catch (e) {}
+    try { localStorage.setItem('simops_last_sync_time', payload.updatedAt); } catch (e) { }
     const now = new Date();
     setCloudSyncedAt(`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`);
 
@@ -791,7 +791,7 @@ export const App: React.FC = () => {
         isApplyingCloudUpdateRef.current = true;
         applyCloudData(winner);
         lastCloudTimestampRef.current = cloudTime;
-        try { localStorage.setItem('simops_last_sync_time', cloudTime); } catch (e) {}
+        try { localStorage.setItem('simops_last_sync_time', cloudTime); } catch (e) { }
         const now = new Date();
         setCloudSyncedAt(`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`);
         setSyncEngine(sbData ? 'supabase' : winnerEngine);
@@ -816,10 +816,10 @@ export const App: React.FC = () => {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(winner)
-        }).catch(() => {});
+        }).catch(() => { });
       }
       if (needsSbCatchUp) {
-        pushFullStateToSupabase(winner).catch(() => {});
+        pushFullStateToSupabase(winner).catch(() => { });
       }
     } catch (err) {
       console.warn("Sync from cloud failed:", err);
@@ -884,7 +884,7 @@ export const App: React.FC = () => {
   const [jurnalModalOpen, setJurnalModalOpen] = useState(false);
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [residuModalOpen, setResiduModalOpen] = useState(false);
-  
+
   // Toast state
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -1452,7 +1452,7 @@ export const App: React.FC = () => {
             setActiveRole(role);
             showToast(`Beralih ke tampilan profil: ${role}`);
           }}
-          onSearch={() => {}}
+          onSearch={() => { }}
           onNavigate={(path) => setCurrentPath(path)}
           onOpenResiduModal={() => setResiduModalOpen(true)}
           onOpenSyncModal={() => setSyncModalOpen(true)}
@@ -1466,7 +1466,7 @@ export const App: React.FC = () => {
         {/* Page Main */}
         <main className="w-full pt-20 px-4 sm:px-6 lg:px-gutter-desktop flex-1 bg-background">
           <div className="flex flex-col w-full pb-space-xl max-w-7xl mx-auto">
-            
+
             {/* Page Header & Action Bar (Hidden completely on Laporan Kedinasan) */}
             {currentPath !== 'laporan-dan-review-jurnal' && (
               <div className="no-print print:hidden flex flex-col lg:flex-row lg:items-center justify-between gap-2 py-3 sm:py-3.5">
@@ -1496,73 +1496,68 @@ export const App: React.FC = () => {
               'kalender-jurnal',
               'laporan-dan-review-jurnal'
             ].includes(currentPath) && (
-              <div className="no-print print:hidden mb-4 flex items-center gap-1.5 p-1 rounded-2xl bg-surface-container-lowest border border-surface-container shadow-sm overflow-x-auto">
-                <button
-                  type="button"
-                  onClick={() => setCurrentPath('dashboard-jurnal')}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${
-                    currentPath === 'dashboard-jurnal'
+                <div className="no-print print:hidden mb-4 flex items-center gap-1.5 p-1 rounded-2xl bg-surface-container-lowest border border-surface-container shadow-sm overflow-x-auto">
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPath('dashboard-jurnal')}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${currentPath === 'dashboard-jurnal'
                       ? 'bg-primary text-white shadow-md'
                       : 'text-on-surface-variant hover:text-primary hover:bg-surface-container-low'
-                  }`}
-                >
-                  <span className="material-symbols-outlined text-base">query_stats</span>
-                  <span>Dashboard Jurnal</span>
-                </button>
+                      }`}
+                  >
+                    <span className="material-symbols-outlined text-base">query_stats</span>
+                    <span>Dashboard Jurnal</span>
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => setCurrentPath('input-dan-riwayat-jurnal')}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${
-                    currentPath === 'input-dan-riwayat-jurnal'
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPath('input-dan-riwayat-jurnal')}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${currentPath === 'input-dan-riwayat-jurnal'
                       ? 'bg-primary text-white shadow-md'
                       : 'text-on-surface-variant hover:text-primary hover:bg-surface-container-low'
-                  }`}
-                >
-                  <span className="material-symbols-outlined text-base">edit_note</span>
-                  <span>Input &amp; Riwayat</span>
-                </button>
+                      }`}
+                  >
+                    <span className="material-symbols-outlined text-base">edit_note</span>
+                    <span>Input &amp; Riwayat</span>
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => setCurrentPath('generator-jurnal-otomatis')}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${
-                    currentPath === 'generator-jurnal-otomatis'
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPath('generator-jurnal-otomatis')}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${currentPath === 'generator-jurnal-otomatis'
                       ? 'bg-primary text-white shadow-md'
                       : 'text-on-surface-variant hover:text-primary hover:bg-surface-container-low'
-                  }`}
-                >
-                  <span className="material-symbols-outlined text-base">auto_awesome</span>
-                  <span>Generator Otomatis</span>
-                </button>
+                      }`}
+                  >
+                    <span className="material-symbols-outlined text-base">auto_awesome</span>
+                    <span>Generator Otomatis</span>
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => setCurrentPath('kalender-jurnal')}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${
-                    currentPath === 'kalender-jurnal'
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPath('kalender-jurnal')}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${currentPath === 'kalender-jurnal'
                       ? 'bg-primary text-white shadow-md'
                       : 'text-on-surface-variant hover:text-primary hover:bg-surface-container-low'
-                  }`}
-                >
-                  <span className="material-symbols-outlined text-base">calendar_month</span>
-                  <span>Kalender Jurnal</span>
-                </button>
+                      }`}
+                  >
+                    <span className="material-symbols-outlined text-base">calendar_month</span>
+                    <span>Kalender Jurnal</span>
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => setCurrentPath('laporan-dan-review-jurnal')}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${
-                    currentPath === 'laporan-dan-review-jurnal'
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPath('laporan-dan-review-jurnal')}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${currentPath === 'laporan-dan-review-jurnal'
                       ? 'bg-primary text-white shadow-md'
                       : 'text-on-surface-variant hover:text-primary hover:bg-surface-container-low'
-                  }`}
-                >
-                  <span className="material-symbols-outlined text-base">summarize</span>
-                  <span>Laporan &amp; Review Jurnal</span>
-                </button>
-              </div>
-            )}
+                      }`}
+                  >
+                    <span className="material-symbols-outlined text-base">summarize</span>
+                    <span>Laporan &amp; Review Jurnal</span>
+                  </button>
+                </div>
+              )}
 
             {/* KEUANGAN & BENDAHARA: UNIFIED SUB-NAV TABS */}
             {[
@@ -1572,77 +1567,72 @@ export const App: React.FC = () => {
               'slip-honor-guru',
               'jurnal-bendahara'
             ].includes(currentPath) && (
-              <div className="no-print print:hidden mb-4 flex items-center gap-1.5 p-1 rounded-2xl bg-surface-container-lowest border border-surface-container shadow-sm overflow-x-auto">
-                <button
-                  type="button"
-                  onClick={() => setCurrentPath('tunggakan-dan-spp')}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${
-                    currentPath === 'tunggakan-dan-spp'
+                <div className="no-print print:hidden mb-4 flex items-center gap-1.5 p-1 rounded-2xl bg-surface-container-lowest border border-surface-container shadow-sm overflow-x-auto">
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPath('tunggakan-dan-spp')}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${currentPath === 'tunggakan-dan-spp'
                       ? 'bg-primary text-white shadow-md'
                       : 'text-on-surface-variant hover:text-primary hover:bg-surface-container-low'
-                  }`}
-                >
-                  <span className="material-symbols-outlined text-base">account_balance_wallet</span>
-                  <span>Tunggakan &amp; SPP Siswa</span>
-                </button>
+                      }`}
+                  >
+                    <span className="material-symbols-outlined text-base">account_balance_wallet</span>
+                    <span>Tunggakan &amp; SPP Siswa</span>
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => setCurrentPath('riwayat-kwitansi-bayar')}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${
-                    currentPath === 'riwayat-kwitansi-bayar'
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPath('riwayat-kwitansi-bayar')}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${currentPath === 'riwayat-kwitansi-bayar'
                       ? 'bg-primary text-white shadow-md'
                       : 'text-on-surface-variant hover:text-primary hover:bg-surface-container-low'
-                  }`}
-                >
-                  <span className="material-symbols-outlined text-base">receipt_long</span>
-                  <span>Riwayat Kwitansi</span>
-                </button>
+                      }`}
+                  >
+                    <span className="material-symbols-outlined text-base">receipt_long</span>
+                    <span>Riwayat Kwitansi</span>
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => setCurrentPath('rekap-surat-tunggakan')}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${
-                    currentPath === 'rekap-surat-tunggakan'
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPath('rekap-surat-tunggakan')}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${currentPath === 'rekap-surat-tunggakan'
                       ? 'bg-primary text-white shadow-md'
                       : 'text-on-surface-variant hover:text-primary hover:bg-surface-container-low'
-                  }`}
-                >
-                  <span className="material-symbols-outlined text-base">summarize</span>
-                  <span>Rekap &amp; Surat Tunggakan</span>
-                </button>
+                      }`}
+                  >
+                    <span className="material-symbols-outlined text-base">summarize</span>
+                    <span>Rekap &amp; Surat Tunggakan</span>
+                  </button>
 
-                {activeRole !== 'Wali Kelas' && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => setCurrentPath('slip-honor-guru')}
-                      className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${
-                        currentPath === 'slip-honor-guru'
+                  {activeRole !== 'Wali Kelas' && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setCurrentPath('slip-honor-guru')}
+                        className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${currentPath === 'slip-honor-guru'
                           ? 'bg-primary text-white shadow-md'
                           : 'text-on-surface-variant hover:text-primary hover:bg-surface-container-low'
-                      }`}
-                    >
-                      <span className="material-symbols-outlined text-base">request_quote</span>
-                      <span>Cetak Slip Honor Guru</span>
-                    </button>
+                          }`}
+                      >
+                        <span className="material-symbols-outlined text-base">request_quote</span>
+                        <span>Cetak Slip Honor Guru</span>
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={() => setCurrentPath('jurnal-bendahara')}
-                      className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${
-                        currentPath === 'jurnal-bendahara'
+                      <button
+                        type="button"
+                        onClick={() => setCurrentPath('jurnal-bendahara')}
+                        className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${currentPath === 'jurnal-bendahara'
                           ? 'bg-primary text-white shadow-md'
                           : 'text-on-surface-variant hover:text-primary hover:bg-surface-container-low'
-                      }`}
-                    >
-                      <span className="material-symbols-outlined text-base">menu_book</span>
-                      <span>Jurnal Bendahara</span>
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
+                          }`}
+                      >
+                        <span className="material-symbols-outlined text-base">menu_book</span>
+                        <span>Jurnal Bendahara</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
 
             {/* DYNAMIC CONTENT ROUTER (Instant In-Memory Rendering) */}
             {currentPath === 'dashboard-jurnal' && (
@@ -1794,24 +1784,24 @@ export const App: React.FC = () => {
               'data-rombel',
               'mata-pelajaran-dan-kurikulum'
             ].includes(currentPath) && (
-              <MasterDataView
-                subType={currentPath as any}
-                schoolInfo={schoolInfo}
-                onShowToast={showToast}
-                onNavigateToJurnal={() => setCurrentPath('input-dan-riwayat-jurnal')}
-                onNavigateToAiSimulator={() => setCurrentPath('simulasi-ai-jtm')}
-                onSyncAllData={() => syncAllData(false)}
-                isCloudSyncing={isCloudSyncing}
-                gtkList={gtkList}
-                setGtkList={setGtkList}
-                siswaList={siswaList}
-                setSiswaList={setSiswaList}
-                rombelList={rombelList}
-                setRombelList={setRombelList}
-                mapelList={mapelList}
-                setMapelList={setMapelList}
-              />
-            )}
+                <MasterDataView
+                  subType={currentPath as any}
+                  schoolInfo={schoolInfo}
+                  onShowToast={showToast}
+                  onNavigateToJurnal={() => setCurrentPath('input-dan-riwayat-jurnal')}
+                  onNavigateToAiSimulator={() => setCurrentPath('simulasi-ai-jtm')}
+                  onSyncAllData={() => syncAllData(false)}
+                  isCloudSyncing={isCloudSyncing}
+                  gtkList={gtkList}
+                  setGtkList={setGtkList}
+                  siswaList={siswaList}
+                  setSiswaList={setSiswaList}
+                  rombelList={rombelList}
+                  setRombelList={setRombelList}
+                  mapelList={mapelList}
+                  setMapelList={setMapelList}
+                />
+              )}
 
             {/* 3. Manajemen Kurikulum Views */}
             {[
@@ -1820,82 +1810,82 @@ export const App: React.FC = () => {
               'distribusi-mengajar',
               'linieritas-sertifikasi'
             ].includes(currentPath) && (
-              <KurikulumView
-                subType={currentPath as any}
-                onShowToast={showToast}
-                gtkList={gtkList}
-                setGtkList={setGtkList}
-                rombelList={rombelList}
-                mapelList={mapelList}
-                schoolInfo={schoolInfo}
-                simulasiDrafts={simulasiJtmDrafts}
-                onUpdateSimulasiDrafts={(nextDrafts) => {
-                  setSimulasiJtmDrafts(nextDrafts);
-                  try {
-                    localStorage.setItem('simops_simulasi_jtm', JSON.stringify(nextDrafts));
-                  } catch (e) {
-                    console.error(e);
-                  }
-                }}
-                onNavigateToGtk={() => setCurrentPath('data-gtk')}
-                onAddActivity={(title, desc) => {
-                  const newAct: ActivityLog = {
-                    id: `act-${Date.now()}`,
-                    title,
-                    time: 'Baru saja',
-                    description: desc,
-                    dotColor: 'bg-indigo-500'
-                  };
-                  setActivities((prev) => [newAct, ...prev]);
-                }}
-              />
-            )}
+                <KurikulumView
+                  subType={currentPath as any}
+                  onShowToast={showToast}
+                  gtkList={gtkList}
+                  setGtkList={setGtkList}
+                  rombelList={rombelList}
+                  mapelList={mapelList}
+                  schoolInfo={schoolInfo}
+                  simulasiDrafts={simulasiJtmDrafts}
+                  onUpdateSimulasiDrafts={(nextDrafts) => {
+                    setSimulasiJtmDrafts(nextDrafts);
+                    try {
+                      localStorage.setItem('simops_simulasi_jtm', JSON.stringify(nextDrafts));
+                    } catch (e) {
+                      console.error(e);
+                    }
+                  }}
+                  onNavigateToGtk={() => setCurrentPath('data-gtk')}
+                  onAddActivity={(title, desc) => {
+                    const newAct: ActivityLog = {
+                      id: `act-${Date.now()}`,
+                      title,
+                      time: 'Baru saja',
+                      description: desc,
+                      dotColor: 'bg-indigo-500'
+                    };
+                    setActivities((prev) => [newAct, ...prev]);
+                  }}
+                />
+              )}
 
             {/* 4. Integrasi Dapodik Views */}
             {[
               'koneksi-dan-sinkronisasi',
               'quick-links-portal-pusat'
             ].includes(currentPath) && (
-              <DapodikView
-                subType={currentPath as any}
-                schoolInfo={schoolInfo}
-                onShowToast={showToast}
-                onNavigateToJurnal={() => setCurrentPath('input-dan-riwayat-jurnal')}
-                gtkCount={gtkList.length}
-                siswaCount={siswaList.length}
-                rombelCount={rombelList.length}
-                mapelCount={mapelList.length}
-                residuCount={liveResiduItems.length}
-                syncEngine={syncEngine}
-                cloudSyncedAt={cloudSyncedAt}
-                onSyncAllData={() => syncAllData(false)}
-              />
-            )}
+                <DapodikView
+                  subType={currentPath as any}
+                  schoolInfo={schoolInfo}
+                  onShowToast={showToast}
+                  onNavigateToJurnal={() => setCurrentPath('input-dan-riwayat-jurnal')}
+                  gtkCount={gtkList.length}
+                  siswaCount={siswaList.length}
+                  rombelCount={rombelList.length}
+                  mapelCount={mapelList.length}
+                  residuCount={liveResiduItems.length}
+                  syncEngine={syncEngine}
+                  cloudSyncedAt={cloudSyncedAt}
+                  onSyncAllData={() => syncAllData(false)}
+                />
+              )}
 
             {/* 5. Program PIP Views */}
             {[
               'manajemen-pip',
               'surat-dan-kuasa-kolektif'
             ].includes(currentPath) && (
-              <PipManagementView
-                subType={currentPath as any}
-                schoolInfo={schoolInfo}
-                onShowToast={showToast}
-                siswaList={siswaList}
-              />
-            )}
+                <PipManagementView
+                  subType={currentPath as any}
+                  schoolInfo={schoolInfo}
+                  onShowToast={showToast}
+                  siswaList={siswaList}
+                />
+              )}
 
             {/* 6. E-Arsip & Generator Views */}
             {[
               'e-arsip-digital-dokumen',
               'generator-sk-dan-surat'
             ].includes(currentPath) && (
-              <ArsipGeneratorView
-                subType={currentPath as any}
-                schoolInfo={schoolInfo}
-                onShowToast={showToast}
-              />
-            )}
+                <ArsipGeneratorView
+                  subType={currentPath as any}
+                  schoolInfo={schoolInfo}
+                  onShowToast={showToast}
+                />
+              )}
 
             {/* 7. Laporan & Jadwal Views */}
             {[
@@ -1903,27 +1893,27 @@ export const App: React.FC = () => {
               'kalender-dan-deadline',
               'konfigurasi-sistem'
             ].includes(currentPath) && (
-              <LaporanJadwalView
-                subType={currentPath as any}
-                schoolInfo={schoolInfo}
-                onShowToast={showToast}
-                onNavigateToJurnal={() => setCurrentPath('laporan-dan-review-jurnal')}
-                onClearAllDatabase={handleClearAllDatabase}
-                onResetFactoryDatabase={handleResetFactoryDatabase}
-                onExportDatabaseJson={handleExportDatabaseJson}
-                onImportDatabaseJson={handleImportDatabaseJson}
-                onMigrateToSupabase={handleMigrateToSupabase}
-                onPullFromSupabase={handlePullFromSupabase}
-                syncEngine={syncEngine}
-                databaseStats={{
-                  totalGtk: gtkList.length,
-                  totalSiswa: siswaList.length,
-                  totalRombel: rombelList.length,
-                  totalMapel: mapelList.length,
-                  totalJournals: journals.length
-                }}
-              />
-            )}
+                <LaporanJadwalView
+                  subType={currentPath as any}
+                  schoolInfo={schoolInfo}
+                  onShowToast={showToast}
+                  onNavigateToJurnal={() => setCurrentPath('laporan-dan-review-jurnal')}
+                  onClearAllDatabase={handleClearAllDatabase}
+                  onResetFactoryDatabase={handleResetFactoryDatabase}
+                  onExportDatabaseJson={handleExportDatabaseJson}
+                  onImportDatabaseJson={handleImportDatabaseJson}
+                  onMigrateToSupabase={handleMigrateToSupabase}
+                  onPullFromSupabase={handlePullFromSupabase}
+                  syncEngine={syncEngine}
+                  databaseStats={{
+                    totalGtk: gtkList.length,
+                    totalSiswa: siswaList.length,
+                    totalRombel: rombelList.length,
+                    totalMapel: mapelList.length,
+                    totalJournals: journals.length
+                  }}
+                />
+              )}
 
             {/* 8. Keuangan & Bendahara Views */}
             {[
@@ -1934,105 +1924,105 @@ export const App: React.FC = () => {
               'jurnal-bendahara',
               'jurnal-kerja-bendahara'
             ].includes(currentPath) && (
-              <BendaharaKeuanganView
-                subType={currentPath as any}
-                schoolInfo={schoolInfo}
-                gtkList={gtkList}
-                siswaList={siswaList}
-                rombelList={rombelList}
-                transaksiList={transaksiList}
-                paymentOverrides={paymentOverrides}
-                honorSettings={honorSettings}
-                honorOverrides={honorOverrides}
-                jurnalKasList={jurnalKasList}
-                jurnalKerjaBendahara={jurnalKerjaBendahara}
-                activeRole={activeRole}
-                onUpdateTransaksi={(newList) => {
-                  setTransaksiList(newList);
-                  try {
-                    localStorage.setItem('simops_keuangan_transaksi', JSON.stringify(newList));
-                  } catch (e) {
-                    console.error(e);
-                  }
-                }}
-                onUpdateOverrides={(newOverrides) => {
-                  setPaymentOverrides(newOverrides);
-                  try {
-                    localStorage.setItem('simops_keuangan_overrides', JSON.stringify(newOverrides));
-                  } catch (e) {
-                    console.error(e);
-                  }
-                }}
-                onUpdateHonorSettings={(newSettings) => {
-                  setHonorSettings(newSettings);
-                  try {
-                    localStorage.setItem('simops_honor_settings', JSON.stringify(newSettings));
-                  } catch (e) {
-                    console.error(e);
-                  }
-                  const cleanNama = newSettings.namaBendahara?.trim() || '';
-                  const nextTreasurerName =
-                    cleanNama.toLowerCase() === 'bendahara sma nu kaplongan' ? '' : cleanNama;
-                  const nextTreasurerNip = newSettings.nipBendahara?.trim() || '-';
-                  if (
-                    nextTreasurerName !== (schoolInfo.treasurerName || '') ||
-                    nextTreasurerNip !== (schoolInfo.treasurerNip || '-')
-                  ) {
-                    const nextSchool = {
-                      ...schoolInfo,
-                      treasurerName: nextTreasurerName,
-                      treasurerNip: nextTreasurerNip,
-                    };
-                    setSchoolInfo(nextSchool);
+                <BendaharaKeuanganView
+                  subType={currentPath as any}
+                  schoolInfo={schoolInfo}
+                  gtkList={gtkList}
+                  siswaList={siswaList}
+                  rombelList={rombelList}
+                  transaksiList={transaksiList}
+                  paymentOverrides={paymentOverrides}
+                  honorSettings={honorSettings}
+                  honorOverrides={honorOverrides}
+                  jurnalKasList={jurnalKasList}
+                  jurnalKerjaBendahara={jurnalKerjaBendahara}
+                  activeRole={activeRole}
+                  onUpdateTransaksi={(newList) => {
+                    setTransaksiList(newList);
                     try {
-                      localStorage.setItem('simops_school_info', JSON.stringify(nextSchool));
-                    } catch (err) {
-                      console.error(err);
+                      localStorage.setItem('simops_keuangan_transaksi', JSON.stringify(newList));
+                    } catch (e) {
+                      console.error(e);
                     }
-                  }
-                }}
-                onUpdateHonorOverrides={(newHonorOverrides) => {
-                  setHonorOverrides(newHonorOverrides);
-                  try {
-                    localStorage.setItem('simops_honor_overrides', JSON.stringify(newHonorOverrides));
-                  } catch (e) {
-                    console.error(e);
-                  }
-                }}
-                onUpdateJurnalKas={(newKas) => {
-                  setJurnalKasList(newKas);
-                  try {
-                    localStorage.setItem('simops_jurnal_kas', JSON.stringify(newKas));
-                  } catch (e) {
-                    console.error(e);
-                  }
-                }}
-                onUpdateJurnalKerja={(newKerja) => {
-                  setJurnalKerjaBendahara(newKerja);
-                  try {
-                    localStorage.setItem('simops_jurnal_kerja_bendahara', JSON.stringify(newKerja));
-                  } catch (e) {
-                    console.error(e);
-                  }
-                }}
-                isCloudSyncing={isCloudSyncing}
-                cloudSyncedAt={cloudSyncedAt}
-                syncEngine={syncEngine}
-                onManualSync={() => syncFromCloud(true)}
-                onShowToast={showToast}
-                onNavigateToSiswa={() => setCurrentPath('data-peserta-didik')}
-                onAddActivity={(title, desc) => {
-                  const newAct: ActivityLog = {
-                    id: `act-${Date.now()}`,
-                    title,
-                    time: 'Baru saja',
-                    description: desc,
-                    dotColor: 'bg-emerald-500'
-                  };
-                  setActivities((prev) => [newAct, ...prev]);
-                }}
-              />
-            )}
+                  }}
+                  onUpdateOverrides={(newOverrides) => {
+                    setPaymentOverrides(newOverrides);
+                    try {
+                      localStorage.setItem('simops_keuangan_overrides', JSON.stringify(newOverrides));
+                    } catch (e) {
+                      console.error(e);
+                    }
+                  }}
+                  onUpdateHonorSettings={(newSettings) => {
+                    setHonorSettings(newSettings);
+                    try {
+                      localStorage.setItem('simops_honor_settings', JSON.stringify(newSettings));
+                    } catch (e) {
+                      console.error(e);
+                    }
+                    const cleanNama = newSettings.namaBendahara?.trim() || '';
+                    const nextTreasurerName =
+                      cleanNama.toLowerCase() === 'bendahara sma nu kaplongan' ? '' : cleanNama;
+                    const nextTreasurerNip = newSettings.nipBendahara?.trim() || '-';
+                    if (
+                      nextTreasurerName !== (schoolInfo.treasurerName || '') ||
+                      nextTreasurerNip !== (schoolInfo.treasurerNip || '-')
+                    ) {
+                      const nextSchool = {
+                        ...schoolInfo,
+                        treasurerName: nextTreasurerName,
+                        treasurerNip: nextTreasurerNip,
+                      };
+                      setSchoolInfo(nextSchool);
+                      try {
+                        localStorage.setItem('simops_school_info', JSON.stringify(nextSchool));
+                      } catch (err) {
+                        console.error(err);
+                      }
+                    }
+                  }}
+                  onUpdateHonorOverrides={(newHonorOverrides) => {
+                    setHonorOverrides(newHonorOverrides);
+                    try {
+                      localStorage.setItem('simops_honor_overrides', JSON.stringify(newHonorOverrides));
+                    } catch (e) {
+                      console.error(e);
+                    }
+                  }}
+                  onUpdateJurnalKas={(newKas) => {
+                    setJurnalKasList(newKas);
+                    try {
+                      localStorage.setItem('simops_jurnal_kas', JSON.stringify(newKas));
+                    } catch (e) {
+                      console.error(e);
+                    }
+                  }}
+                  onUpdateJurnalKerja={(newKerja) => {
+                    setJurnalKerjaBendahara(newKerja);
+                    try {
+                      localStorage.setItem('simops_jurnal_kerja_bendahara', JSON.stringify(newKerja));
+                    } catch (e) {
+                      console.error(e);
+                    }
+                  }}
+                  isCloudSyncing={isCloudSyncing}
+                  cloudSyncedAt={cloudSyncedAt}
+                  syncEngine={syncEngine}
+                  onManualSync={() => syncFromCloud(true)}
+                  onShowToast={showToast}
+                  onNavigateToSiswa={() => setCurrentPath('data-peserta-didik')}
+                  onAddActivity={(title, desc) => {
+                    const newAct: ActivityLog = {
+                      id: `act-${Date.now()}`,
+                      title,
+                      time: 'Baru saja',
+                      description: desc,
+                      dotColor: 'bg-emerald-500'
+                    };
+                    setActivities((prev) => [newAct, ...prev]);
+                  }}
+                />
+              )}
 
             {/* 9. Kehumasan (Humas) Views */}
             {[
@@ -2043,43 +2033,43 @@ export const App: React.FC = () => {
               'humas-surat',
               'humas-jurnal'
             ].includes(currentPath) && (
-              <HumasView
-                subType={currentPath as any}
-                schoolInfo={schoolInfo}
-                tamuList={humasTamuList}
-                kemitraanList={humasKemitraanList}
-                publikasiList={humasPublikasiList}
-                jurnalHumasList={humasJurnalList}
-                onUpdateTamu={(items) => {
-                  setHumasTamuList(items);
-                  try { localStorage.setItem('simops_humas_tamu', JSON.stringify(items)); } catch (e) { console.error(e); }
-                }}
-                onUpdateKemitraan={(items) => {
-                  setHumasKemitraanList(items);
-                  try { localStorage.setItem('simops_humas_kemitraan', JSON.stringify(items)); } catch (e) { console.error(e); }
-                }}
-                onUpdatePublikasi={(items) => {
-                  setHumasPublikasiList(items);
-                  try { localStorage.setItem('simops_humas_publikasi', JSON.stringify(items)); } catch (e) { console.error(e); }
-                }}
-                onUpdateJurnalHumas={(items) => {
-                  setHumasJurnalList(items);
-                  try { localStorage.setItem('simops_humas_jurnal', JSON.stringify(items)); } catch (e) { console.error(e); }
-                }}
-                onUpdateSchoolInfo={handleUpdateSchoolInfo}
-                onShowToast={showToast}
-                onAddActivity={(title, desc) => {
-                  const newAct: ActivityLog = {
-                    id: `act-${Date.now()}`,
-                    title,
-                    time: 'Baru saja',
-                    description: desc,
-                    dotColor: 'bg-rose-500'
-                  };
-                  setActivities((prev) => [newAct, ...prev]);
-                }}
-              />
-            )}
+                <HumasView
+                  subType={currentPath as any}
+                  schoolInfo={schoolInfo}
+                  tamuList={humasTamuList}
+                  kemitraanList={humasKemitraanList}
+                  publikasiList={humasPublikasiList}
+                  jurnalHumasList={humasJurnalList}
+                  onUpdateTamu={(items) => {
+                    setHumasTamuList(items);
+                    try { localStorage.setItem('simops_humas_tamu', JSON.stringify(items)); } catch (e) { console.error(e); }
+                  }}
+                  onUpdateKemitraan={(items) => {
+                    setHumasKemitraanList(items);
+                    try { localStorage.setItem('simops_humas_kemitraan', JSON.stringify(items)); } catch (e) { console.error(e); }
+                  }}
+                  onUpdatePublikasi={(items) => {
+                    setHumasPublikasiList(items);
+                    try { localStorage.setItem('simops_humas_publikasi', JSON.stringify(items)); } catch (e) { console.error(e); }
+                  }}
+                  onUpdateJurnalHumas={(items) => {
+                    setHumasJurnalList(items);
+                    try { localStorage.setItem('simops_humas_jurnal', JSON.stringify(items)); } catch (e) { console.error(e); }
+                  }}
+                  onUpdateSchoolInfo={handleUpdateSchoolInfo}
+                  onShowToast={showToast}
+                  onAddActivity={(title, desc) => {
+                    const newAct: ActivityLog = {
+                      id: `act-${Date.now()}`,
+                      title,
+                      time: 'Baru saja',
+                      description: desc,
+                      dotColor: 'bg-rose-500'
+                    };
+                    setActivities((prev) => [newAct, ...prev]);
+                  }}
+                />
+              )}
 
           </div>
         </main>
