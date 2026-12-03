@@ -11,6 +11,7 @@ import { RombelJadwalModal } from './master/RombelJadwalModal';
 import { MapelFormModal } from './master/MapelFormModal';
 import { MapelJpAdjustModal } from './master/MapelJpAdjustModal';
 import { reconcileSiswaAndRombel } from '../../utils/dataSyncEngine';
+import { sanitizeCsvCell } from '../../utils/security';
 
 export interface MasterDataViewProps {
   subType: 'data-gtk' | 'data-peserta-didik' | 'data-rombel' | 'mata-pelajaran-dan-kurikulum';
@@ -159,11 +160,11 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
       </button>
     ) : null;
 
-  // Export to CSV helper
+  // Export to CSV helper (dengan proteksi formula injection)
   const exportToCSV = (headers: string[], rows: (string | number)[][], filename: string) => {
     const csvContent = "\uFEFF" + [
-      headers.join(","),
-      ...rows.map(row => row.map(val => `"${String(val ?? '').replace(/"/g, '""')}"`).join(","))
+      headers.map(h => `"${sanitizeCsvCell(h)}"`).join(","),
+      ...rows.map(row => row.map(val => `"${sanitizeCsvCell(val)}"`).join(","))
     ].join("\r\n");
 
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });

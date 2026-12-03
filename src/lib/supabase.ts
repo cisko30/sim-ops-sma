@@ -26,6 +26,7 @@ import {
   HumasStudiKampusEntry,
   HumasAgendaEntry
 } from '../types/humas';
+import { isValidHttpsSupabaseUrl } from '../utils/security';
 
 export interface SupabaseConfig {
   url: string;
@@ -93,17 +94,21 @@ export function getSupabaseConfig(): SupabaseConfig {
   return {
     url,
     anonKey,
-    isConfigured: Boolean(url && anonKey && url.startsWith('http'))
+    isConfigured: Boolean(url && anonKey && isValidHttpsSupabaseUrl(url))
   };
 }
 
 /**
- * Menyimpan konfigurasi Supabase ke LocalStorage
+ * Menyimpan konfigurasi Supabase ke LocalStorage setelah memvalidasi protokol HTTPS aman
  */
 export function saveSupabaseConfig(url: string, anonKey: string): void {
   if (typeof window === 'undefined') return;
   const cleanUrl = url.trim().replace(/\/+$/, '');
   const cleanKey = anonKey.trim();
+
+  if (cleanUrl && !isValidHttpsSupabaseUrl(cleanUrl)) {
+    throw new Error('URL Supabase harus menggunakan HTTPS yang valid dan bukan alamat jaringan lokal privat.');
+  }
 
   if (cleanUrl) {
     localStorage.setItem(STORAGE_KEY_URL, cleanUrl);
@@ -150,6 +155,12 @@ export async function testSupabaseConnection(customUrl?: string, customKey?: str
     return {
       success: false,
       message: 'URL atau Anon Key Supabase belum diisi lengkap.'
+    };
+  }
+  if (!isValidHttpsSupabaseUrl(targetUrl)) {
+    return {
+      success: false,
+      message: 'URL Supabase ditolak oleh kebijakan keamanan: wajib menggunakan HTTPS publik yang valid.'
     };
   }
 

@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { DEADLINES } from '../../data/mockData';
 import { SchoolInfo } from '../../types';
 import { getSupabaseConfig, saveSupabaseConfig, testSupabaseConnection } from '../../lib/supabase';
+import { getOperatorSessionToken, setOperatorSessionToken } from '../../utils/security';
 
 interface LaporanJadwalViewProps {
   subType: 'reporting-center' | 'kalender-dan-deadline' | 'konfigurasi-sistem';
@@ -14,6 +15,7 @@ interface LaporanJadwalViewProps {
   onImportDatabaseJson?: (data: any) => void;
   onMigrateToSupabase?: () => Promise<void>;
   onPullFromSupabase?: () => Promise<void>;
+  onRestoreServerBackup?: () => Promise<void>;
   syncEngine?: 'supabase' | 'kv' | 'local';
   databaseStats?: {
     totalGtk: number;
@@ -35,6 +37,7 @@ export const LaporanJadwalView: React.FC<LaporanJadwalViewProps> = ({
   onImportDatabaseJson,
   onMigrateToSupabase,
   onPullFromSupabase,
+  onRestoreServerBackup,
   syncEngine: _syncEngine = 'local',
   databaseStats = { totalGtk: 0, totalSiswa: 0, totalRombel: 0, totalMapel: 0, totalJournals: 0 }
 }) => {
@@ -55,6 +58,105 @@ export const LaporanJadwalView: React.FC<LaporanJadwalViewProps> = ({
   const [isMigrating, setIsMigrating] = useState<boolean>(false);
   const [isPulling, setIsPulling] = useState<boolean>(false);
   const [showSqlModal, setShowSqlModal] = useState<boolean>(false);
+
+  // Keamanan Backend, Rolling Backup & PIN Edge
+  const [healthInfo, setHealthInfo] = useState<any>(null);
+  const [isCheckingHealth, setIsCheckingHealth] = useState<boolean>(false);
+  const [pinEnabled, setPinEnabled] = useState<boolean>(false);
+  const [pinInput, setPinInput] = useState<string>('');
+  const [currentPinInput, setCurrentPinInput] = useState<string>('');
+  const [isPinBusy, setIsPinBusy] = useState<boolean>(false);
+  const [showClearConfirmModal, setShowClearConfirmModal] = useState<boolean>(false);
+  const [clearTypedConfirm, setClearTypedConfirm] = useState<string>('');
+
+  const fetchBackendSecurityStatus = async () => {
+    setIsCheckingHealth(true);
+    try {
+      const token = getOperatorSessionToken();
+      const [hRes, sRes] = await Promise.all([
+        fetch(`/api/health?t=${Date.now()}`, { cache: 'no-store' }),
+        fetch(`/api/security?t=${Date.now()}`, {
+          headers: token ? { 'X-Operator-Token': token } : undefined,
+          cache: 'no-store'
+        })
+      ]);
+      if (hRes.ok) setHealthInfo(await hRes.json());
+      if (sRes.ok) {
+        const sJson = await sRes.json();
+        setPinEnabled(Boolean(sJson.pinEnabled));
+      }
+    } catch {
+      // ignore offline
+    } finally {
+      setIsCheckingHealth(false);
+    }
+  };
+
+  useEffect(() => {
+    if (subType === 'konfigurasi-sistem') {
+      fetchBackendSecurityStatus();
+    }
+  }, [subType]);
+
+  const handleSavePin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsPinBusy(true);
+    try {
+      const token = getOperatorSessionToken();
+      const res = await fetch('/api/security', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'X-Operator-Token': token } : {})
+        },
+        body: JSON.stringify({
+          action: 'set_pin',
+          pin: pinInput,
+          currentPin: currentPinInput
+        })
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        onShowToast(json?.error || 'Gagal mengaktifkan PIN keamanan.');
+        return;
+      }
+      if (json.token) setOperatorSessionToken(json.token);
+      setPinEnabled(true);
+      setPinInput('');
+      setCurrentPinInput('');
+      onShowToast('PIN Keamanan Operator aktif & diverifikasi di Cloudflare Edge (SHA-256 + HMAC)!',);
+      fetchBackendSecurityStatus();
+    } catch {
+      onShowToast('Gagal terhubung ke endpoint /api/security.');
+    } finally {
+      setIsPinBusy(false);
+    }
+  };
+
+  const handleDisablePin = async () => {
+    setIsPinBusy(true);
+    try {
+      const res = await fetch('/api/security', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'disable_pin', currentPin: currentPinInput })
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        onShowToast(json?.error || 'Masukkan PIN saat ini untuk menonaktifkan.');
+        return;
+      }
+      setOperatorSessionToken('');
+      setPinEnabled(false);
+      setCurrentPinInput('');
+      onShowToast('Kunci PIN Keamanan dinonaktifkan.');
+      fetchBackendSecurityStatus();
+    } catch {
+      onShowToast('Gagal menonaktifkan PIN.');
+    } finally {
+      setIsPinBusy(false);
+    }
+  };
 
   const handleBackupNow = () => {
     if (onExportDatabaseJson) {
@@ -94,16 +196,22 @@ export const LaporanJadwalView: React.FC<LaporanJadwalViewProps> = ({
     setSupabaseStatus('testing');
     setSupabaseMessage('Menguji sambungan ke Supabase PostgreSQL...');
 
-    const res = await testSupabaseConnection(supabaseUrl, supabaseKey);
-    if (res.success) {
-      saveSupabaseConfig(supabaseUrl, supabaseKey);
-      setSupabaseStatus('connected');
-      setSupabaseMessage(res.message);
-      onShowToast(res.message);
-    } else {
+    try {
+      const res = await testSupabaseConnection(supabaseUrl, supabaseKey);
+      if (res.success) {
+        saveSupabaseConfig(supabaseUrl, supabaseKey);
+        setSupabaseStatus('connected');
+        setSupabaseMessage(res.message);
+        onShowToast(res.message);
+      } else {
+        setSupabaseStatus('error');
+        setSupabaseMessage(res.message);
+        onShowToast(`Koneksi Gagal: ${res.message}`);
+      }
+    } catch (err: any) {
       setSupabaseStatus('error');
-      setSupabaseMessage(res.message);
-      onShowToast(`Koneksi Gagal: ${res.message}`);
+      setSupabaseMessage(err?.message || 'Konfigurasi tidak valid.');
+      onShowToast(err?.message || 'Konfigurasi Supabase ditolak.');
     }
   };
 
@@ -711,6 +819,112 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.sekolah, public.gtk, public
                 </div>
               </div>
 
+              {/* Keamanan Backend Edge, Rolling Backup & PIN Operator */}
+              <div className="p-4 rounded-xl bg-emerald-50/40 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/50 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="font-bold text-xs text-emerald-900 dark:text-emerald-300 uppercase tracking-wider flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-base text-emerald-600">verified_user</span>
+                    <span>Keamanan Edge &amp; Kesehatan Backend</span>
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={fetchBackendSecurityStatus}
+                    disabled={isCheckingHealth}
+                    className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-emerald-200 dark:border-emerald-700 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 cursor-pointer"
+                  >
+                    {isCheckingHealth ? 'Memeriksa...' : 'Audit Server'}
+                  </button>
+                </div>
+
+                {healthInfo && (
+                  <div className="grid grid-cols-2 gap-2 text-[11px]">
+                    <div className="p-2 rounded-lg bg-white/80 dark:bg-slate-900/60 border border-emerald-200/70 dark:border-emerald-800/40">
+                      <span className="text-slate-500 block">Cloudflare KV &amp; Rate-Limit:</span>
+                      <b className={healthInfo.backend?.kvHealthy ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-600'}>
+                        {healthInfo.backend?.kvHealthy ? 'Aktif & Aman' : 'Mode Lokal'}
+                      </b>
+                    </div>
+                    <div className="p-2 rounded-lg bg-white/80 dark:bg-slate-900/60 border border-emerald-200/70 dark:border-emerald-800/40">
+                      <span className="text-slate-500 block">Supabase Cloud:</span>
+                      <b className={healthInfo.backend?.supabaseHealthy ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-600'}>
+                        {healthInfo.backend?.supabaseHealthy
+                          ? `Terhubung (${healthInfo.backend?.supabaseLatencyMs} ms)`
+                          : healthInfo.backend?.supabaseConfigured
+                            ? 'Perlu Cek'
+                            : 'Env Klien Aktif'}
+                      </b>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">CSP Strict</span>
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Strict CORS &amp; CSRF</span>
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Anti-Wipe &amp; 409 Lock</span>
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Anti-CSV Injection</span>
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Sanitizer XSS/Proto</span>
+                </div>
+
+                {onRestoreServerBackup && (
+                  <button
+                    type="button"
+                    onClick={onRestoreServerBackup}
+                    className="w-full py-2 px-3 rounded-xl bg-white dark:bg-slate-800 hover:bg-emerald-50 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-sm">history</span>
+                    <span>
+                      Pulihkan Rolling Backup Server
+                      {healthInfo?.backend?.backupUpdatedAt
+                        ? ` (${new Date(healthInfo.backend.backupUpdatedAt).toLocaleDateString('id-ID')})`
+                        : ''}
+                    </span>
+                  </button>
+                )}
+
+                <form onSubmit={handleSavePin} className="pt-2 border-t border-emerald-200/70 dark:border-emerald-800/40 space-y-2 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-slate-800 dark:text-slate-200">
+                      Kunci PIN Tulis API ({pinEnabled ? 'AKTIF' : 'Belum Diaktifkan'})
+                    </span>
+                  </div>
+                  {pinEnabled && (
+                    <input
+                      type="password"
+                      value={currentPinInput}
+                      onChange={(e) => setCurrentPinInput(e.target.value)}
+                      placeholder="PIN Saat Ini (diperlukan untuk ubah/nonaktifkan)..."
+                      className="w-full p-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs"
+                    />
+                  )}
+                  <div className="flex gap-2">
+                    <input
+                      type="password"
+                      value={pinInput}
+                      onChange={(e) => setPinInput(e.target.value)}
+                      placeholder={pinEnabled ? 'PIN Baru (min 6 alfanumerik)' : 'Buat PIN Keamanan (min 6 karakter)...'}
+                      className="flex-1 p-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs"
+                    />
+                    <button
+                      type="submit"
+                      disabled={isPinBusy || !pinInput.trim()}
+                      className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer disabled:opacity-50"
+                    >
+                      {pinEnabled ? 'Ganti PIN' : 'Aktifkan PIN'}
+                    </button>
+                    {pinEnabled && (
+                      <button
+                        type="button"
+                        disabled={isPinBusy || !currentPinInput.trim()}
+                        onClick={handleDisablePin}
+                        className="px-3 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 text-slate-800 dark:text-slate-200 font-bold text-xs cursor-pointer disabled:opacity-50"
+                      >
+                        Matikan
+                      </button>
+                    )}
+                  </div>
+                </form>
+              </div>
+
               {/* Danger Zone: Reset & Clear Database */}
               <div className="p-4 rounded-xl bg-rose-50/50 border border-rose-200 space-y-3">
                 <h4 className="font-bold text-xs text-rose-800 uppercase tracking-wider flex items-center gap-1.5">
@@ -725,10 +939,8 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.sekolah, public.gtk, public
                   <button
                     type="button"
                     onClick={() => {
-                      if (window.confirm("PERINGATAN: Apakah Anda yakin ingin MENGHAPUS SEMUA DATA di database? Seluruh data GTK, Siswa, Rombel, Mata Pelajaran, dan Jurnal akan dikosongkan.")) {
-                        if (onClearAllDatabase) onClearAllDatabase();
-                        onShowToast("Seluruh database telah berhasil dihapus dan dikosongkan.");
-                      }
+                      setClearTypedConfirm('');
+                      setShowClearConfirmModal(true);
                     }}
                     className="py-2 px-3 rounded-xl bg-rose-600 text-white font-bold text-xs hover:bg-rose-700 shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
                   >
@@ -750,6 +962,54 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.sekolah, public.gtk, public
                     <span>Reset ke Data Bawaan</span>
                   </button>
                 </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TYPED CLEAR DATABASE CONFIRMATION MODAL (Anti-Accidental Wipe) */}
+      {showClearConfirmModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-xs p-4">
+          <div className="bg-surface dark:bg-slate-900 rounded-2xl max-w-md w-full border border-rose-300 dark:border-rose-800 shadow-2xl overflow-hidden">
+            <div className="p-4 bg-rose-600 text-white flex items-center gap-2">
+              <span className="material-symbols-outlined">shield_question</span>
+              <h3 className="font-bold text-sm">Konfirmasi Keamanan: Hapus Semua Database</h3>
+            </div>
+            <div className="p-5 space-y-3 text-xs">
+              <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
+                Tindakan ini akan mengosongkan seluruh data GTK, Siswa, Rombel, Mapel, Jurnal, Keuangan, dan Humas baik di perangkat maupun di cloud (cadangan <em>Rolling Backup</em> otomatis tetap diamankan di server).
+              </p>
+              <label className="font-bold block text-rose-700 dark:text-rose-400">
+                Ketik <code className="px-1.5 py-0.5 bg-rose-100 dark:bg-rose-950 rounded">HAPUS SEMUA</code> untuk melanjutkan:
+              </label>
+              <input
+                type="text"
+                autoFocus
+                value={clearTypedConfirm}
+                onChange={(e) => setClearTypedConfirm(e.target.value)}
+                placeholder="Ketik HAPUS SEMUA"
+                className="w-full p-2.5 rounded-xl border border-rose-300 dark:border-rose-700 bg-rose-50/40 dark:bg-slate-800 font-mono font-bold"
+              />
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowClearConfirmModal(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-semibold cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={clearTypedConfirm.trim().toUpperCase() !== 'HAPUS SEMUA'}
+                  onClick={() => {
+                    setShowClearConfirmModal(false);
+                    if (onClearAllDatabase) onClearAllDatabase();
+                  }}
+                  className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer disabled:opacity-40"
+                >
+                  Konfirmasi &amp; Kosongkan
+                </button>
               </div>
             </div>
           </div>

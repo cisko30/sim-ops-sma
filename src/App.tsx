@@ -1,5 +1,10 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { reconcileAllMasterData, computeLiveResiduItems } from './utils/dataSyncEngine';
+import {
+  sanitizeImportedJson,
+  getOperatorSessionToken,
+  setOperatorSessionToken
+} from './utils/security';
 import { Sidebar } from './components/layout/Sidebar';
 import { Header } from './components/layout/Header';
 import { CountdownBanner } from './components/dashboard/CountdownBanner';
@@ -702,10 +707,21 @@ export const App: React.FC = () => {
     };
   };
 
-  // Dorong snapshot serempak ke Supabase Cloud & Cloudflare KV agar selalu identik
-  const pushSnapshotToBothClouds = async (payload: any): Promise<{ sbSuccess: boolean; kvSuccess: boolean }> => {
+  // Dorong snapshot serempak ke Supabase Cloud & Cloudflare KV dengan proteksi token, anti-wipe, & anti-stale
+  const pushSnapshotToBothClouds = async (
+    payload: any,
+    options?: { confirmClear?: boolean; forceOverwrite?: boolean }
+  ): Promise<{ sbSuccess: boolean; kvSuccess: boolean; blockedStatus?: number; errorMsg?: string }> => {
     let sbSuccess = false;
     let kvSuccess = false;
+    let blockedStatus: number | undefined;
+    let errorMsg: string | undefined;
+
+    const kvHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+    const opToken = getOperatorSessionToken();
+    if (opToken) kvHeaders['X-Operator-Token'] = opToken;
+    if (options?.confirmClear) kvHeaders['X-Confirm-Clear'] = 'SIMOPS_CONFIRM_CLEAR';
+    if (options?.forceOverwrite) kvHeaders['X-Force-Overwrite'] = '1';
 
     const tasks: Promise<void>[] = [];
     if (getSupabaseConfig().isConfigured) {
@@ -721,26 +737,51 @@ export const App: React.FC = () => {
     tasks.push(
       fetch('/api/database', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: kvHeaders,
         body: JSON.stringify(payload)
       })
-        .then((res) => {
-          if (res.ok) kvSuccess = true;
+        .then(async (res) => {
+          if (res.ok) {
+            kvSuccess = true;
+            return;
+          }
+          blockedStatus = res.status;
+          try {
+            const errJson = await res.json();
+            errorMsg = errJson?.error;
+          } catch {}
+          if (res.status === 401) {
+            setIsPinPromptOpen(true);
+            showToast(errorMsg || 'PIN Keamanan Operator diperlukan untuk menyimpan ke server.');
+          } else if (res.status === 409) {
+            showToast('Versi cloud lebih baru terdeteksi — menarik data terbaru agar tidak menimpa.');
+          } else if (res.status === 429) {
+            showToast('Terlalu banyak permintaan ke server. Silakan tunggu sebentar.');
+          } else if (res.status === 403 && errorMsg) {
+            showToast(errorMsg);
+          }
         })
         .catch((e) => console.warn('KV push warning:', e))
     );
 
     await Promise.all(tasks);
 
+    if (blockedStatus === 409) {
+      await syncFromCloud(false);
+      return { sbSuccess, kvSuccess, blockedStatus, errorMsg };
+    }
+
     if (sbSuccess) setSyncEngine('supabase');
     else if (kvSuccess) setSyncEngine('kv');
 
-    lastCloudTimestampRef.current = payload.updatedAt;
-    try { localStorage.setItem('simops_last_sync_time', payload.updatedAt); } catch (e) { }
-    const now = new Date();
-    setCloudSyncedAt(`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`);
+    if (sbSuccess || kvSuccess) {
+      lastCloudTimestampRef.current = payload.updatedAt;
+      try { localStorage.setItem('simops_last_sync_time', payload.updatedAt); } catch (e) { }
+      const now = new Date();
+      setCloudSyncedAt(`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`);
+    }
 
-    return { sbSuccess, kvSuccess };
+    return { sbSuccess, kvSuccess, blockedStatus, errorMsg };
   };
 
   // Sinkronisasi menyeluruh lintas modul + Cloud Parity (Supabase <-> Cloudflare KV)
@@ -869,9 +910,14 @@ export const App: React.FC = () => {
       const needsKvCatchUp = sbData && (!kvData || sbTime - kvTime > 2000);
       const needsSbCatchUp = sbConfig.isConfigured && kvData && (!sbData || kvTime - sbTime > 2000);
       if (needsKvCatchUp) {
+        const opToken = getOperatorSessionToken();
         fetch('/api/database', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(opToken ? { 'X-Operator-Token': opToken } : {}),
+            ...(winner.isCleared ? { 'X-Confirm-Clear': 'SIMOPS_CONFIRM_CLEAR' } : {})
+          },
           body: JSON.stringify(winner)
         }).catch(() => { });
       }
@@ -937,10 +983,58 @@ export const App: React.FC = () => {
     };
   }, [gtkList, siswaList, rombelList, mapelList, journals, activities, transaksiList, paymentOverrides, honorSettings, honorOverrides, jurnalKasList, jurnalKerjaBendahara, simulasiJtmDrafts, humasTamuList, humasKemitraanList, humasPublikasiList, humasJurnalList, humasPerizinanList, humasStudiKampusList, humasAgendaList, schoolInfo]);
 
-  // Modals state
+  // Modals & Security state
   const [jurnalModalOpen, setJurnalModalOpen] = useState(false);
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [residuModalOpen, setResiduModalOpen] = useState(false);
+  const [isPinPromptOpen, setIsPinPromptOpen] = useState(false);
+  const [pinUnlockInput, setPinUnlockInput] = useState('');
+  const [pinUnlockError, setPinUnlockError] = useState('');
+  const [isPinUnlocking, setIsPinUnlocking] = useState(false);
+
+  // Periksa apakah kebijakan PIN Keamanan Edge aktif dan sesi belum terautentikasi
+  useEffect(() => {
+    const token = getOperatorSessionToken();
+    fetch('/api/security', {
+      headers: token ? { 'X-Operator-Token': token } : undefined,
+      cache: 'no-store'
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((sec) => {
+        if (sec?.pinEnabled && !sec?.sessionAuthenticated) {
+          setIsPinPromptOpen(true);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleVerifyPinUnlock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPinUnlockError('');
+    setIsPinUnlocking(true);
+    try {
+      const res = await fetch('/api/security', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'verify_pin', pin: pinUnlockInput })
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        setPinUnlockError(json?.error || 'PIN tidak valid.');
+        return;
+      }
+      if (json.token) {
+        setOperatorSessionToken(json.token);
+      }
+      setPinUnlockInput('');
+      setIsPinPromptOpen(false);
+      showToast('Akses PIN Operator berhasil dibuka!');
+    } catch {
+      setPinUnlockError('Gagal menghubungi server keamanan.');
+    } finally {
+      setIsPinUnlocking(false);
+    }
+  };
 
   // Toast state
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -1035,7 +1129,7 @@ export const App: React.FC = () => {
         isCleared: true,
         updatedAt: new Date().toISOString()
       });
-      await pushSnapshotToBothClouds(clearPayload);
+      await pushSnapshotToBothClouds(clearPayload, { confirmClear: true, forceOverwrite: true });
     } catch (e) {
       console.warn("Clear cloud sync failed", e);
     } finally {
@@ -1106,8 +1200,9 @@ export const App: React.FC = () => {
     showToast("Cadangan database lengkap berhasil diunduh dalam format JSON.");
   };
 
-  const handleImportDatabaseJson = (data: any) => {
-    if (data) {
+  const handleImportDatabaseJson = (rawInput: any) => {
+    const data = sanitizeImportedJson(rawInput);
+    if (data && typeof data === 'object') {
       const reconciled = reconcileAllMasterData({
         gtkList: Array.isArray(data.gtkList) ? data.gtkList : gtkList,
         siswaList: Array.isArray(data.siswaList) ? data.siswaList : siswaList,
@@ -1171,6 +1266,35 @@ export const App: React.FC = () => {
       }
     } catch (e: any) {
       showToast(`Gagal menarik data Supabase: ${e.message}`);
+    } finally {
+      setIsCloudSyncing(false);
+    }
+  };
+
+  const handleRestoreServerBackup = async () => {
+    try {
+      setIsCloudSyncing(true);
+      const token = getOperatorSessionToken();
+      const res = await fetch('/api/database?action=restore_backup', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'X-Operator-Token': token } : {})
+        },
+        body: '{}'
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success || !json.data) {
+        if (res.status === 401) setIsPinPromptOpen(true);
+        showToast(json?.error || 'Gagal memulihkan rolling backup server.');
+        return;
+      }
+      isApplyingCloudUpdateRef.current = true;
+      applyCloudData(json.data);
+      setTimeout(() => { isApplyingCloudUpdateRef.current = false; }, 800);
+      showToast(`Rolling backup server dipulihkan (${json.restoredRecords || 0} record)!`);
+    } catch (e: any) {
+      showToast(`Gagal memulihkan backup: ${e.message}`);
     } finally {
       setIsCloudSyncing(false);
     }
@@ -2037,6 +2161,7 @@ export const App: React.FC = () => {
                   onImportDatabaseJson={handleImportDatabaseJson}
                   onMigrateToSupabase={handleMigrateToSupabase}
                   onPullFromSupabase={handlePullFromSupabase}
+                  onRestoreServerBackup={handleRestoreServerBackup}
                   syncEngine={syncEngine}
                   databaseStats={{
                     totalGtk: gtkList.length,
@@ -2267,6 +2392,61 @@ export const App: React.FC = () => {
             setCurrentPath(kategori === 'GTK' ? 'data-gtk' : 'data-peserta-didik');
           }}
         />
+      )}
+
+      {/* PIN Security Unlock Modal */}
+      {isPinPromptOpen && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+          <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden">
+            <div className="p-4 bg-slate-900 text-white flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-emerald-400">shield_lock</span>
+                <span className="font-bold text-sm">Verifikasi PIN Keamanan Operator</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsPinPromptOpen(false)}
+                className="text-slate-400 hover:text-white cursor-pointer"
+                title="Mode baca saja"
+              >
+                <span className="material-symbols-outlined text-base">close</span>
+              </button>
+            </div>
+            <form onSubmit={handleVerifyPinUnlock} className="p-5 space-y-3 text-xs">
+              <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                Kunci PIN Keamanan backend aktif. Masukkan PIN untuk mengizinkan penyimpanan dan sinkronisasi data ke cloud.
+              </p>
+              <input
+                type="password"
+                required
+                autoFocus
+                value={pinUnlockInput}
+                onChange={(e) => setPinUnlockInput(e.target.value)}
+                placeholder="Masukkan PIN Operator..."
+                className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-sm tracking-widest"
+              />
+              {pinUnlockError && (
+                <div className="p-2 rounded-lg bg-rose-50 text-rose-700 font-semibold">{pinUnlockError}</div>
+              )}
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsPinPromptOpen(false)}
+                  className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-semibold cursor-pointer"
+                >
+                  Baca Saja
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPinUnlocking}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {isPinUnlocking ? 'Memverifikasi...' : 'Buka Kunci'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
 
       {/* Toast Notification */}

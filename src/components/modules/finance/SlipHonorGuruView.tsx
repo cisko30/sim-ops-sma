@@ -14,6 +14,7 @@ import {
   SignatureFormatMode,
   SignatureFormatSelector
 } from '../../common/DocumentSignatureBlock';
+import { sanitizeCsvCell } from '../../../utils/security';
 
 export interface HonorSlipItem {
   gtk: GTKItem;
@@ -610,13 +611,13 @@ export const SlipHonorGuruView: React.FC<SlipHonorGuruViewProps> = ({
       'Potongan BPJS/Lain', 'Potongan Dansos', 'Potongan Baju', 'Potongan Absensi', 'Total Potongan', 'Honor Bersih',
       'Status Bayar', 'Metode'
     ];
-    const rows = filteredItems.map((i, idx) => [
+    const safeRows = filteredItems.map((i, idx) => [
       idx + 1,
-      `"${i.nomorSlip}"`,
-      `"${i.periode}"`,
-      `"${i.gtk.nama}"`,
-      `"${i.gtk.nipNuptk || '-'}"`,
-      `"${i.gtk.statusKepegawaian}"`,
+      i.nomorSlip,
+      i.periode,
+      i.gtk.nama,
+      i.gtk.nipNuptk || '-',
+      i.gtk.statusKepegawaian,
       i.jtmDibayar,
       i.jumlahHadir,
       i.honorMengajar,
@@ -632,11 +633,16 @@ export const SlipHonorGuruView: React.FC<SlipHonorGuruViewProps> = ({
       i.potonganAbsensi,
       i.totalPotongan,
       i.honorBersih,
-      `"${i.statusBayar}"`,
-      `"${i.metodeBayar}"`
+      i.statusBayar,
+      i.metodeBayar
     ]);
 
-    const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const csvContent =
+      'data:text/csv;charset=utf-8,\uFEFF' +
+      [
+        headers.map((h) => `"${sanitizeCsvCell(h)}"`).join(','),
+        ...safeRows.map((r) => r.map((v) => `"${sanitizeCsvCell(v)}"`).join(','))
+      ].join('\n');
     const link = document.createElement('a');
     link.setAttribute('href', encodeURI(csvContent));
     link.setAttribute('download', `Slip_Honor_Guru_${selectedPeriode.replace(/\s+/g, '_')}.csv`);

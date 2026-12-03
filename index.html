@@ -20,16 +20,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
     
-    <!-- Instant Dark Mode Init to prevent white flash -->
-    <script>
-      try {
-        if (localStorage.getItem('simops_theme') === 'dark') {
-          document.documentElement.classList.add('dark');
-        } else if (localStorage.getItem('simops_theme') === 'light') {
-          document.documentElement.classList.remove('dark');
-        }
-      } catch (_) {}
-    </script>
+    <!-- Instant Dark Mode Init (external script for strict CSP script-src 'self') -->
+    <script src="/theme-init.js"></script>
   </head>
   <body class="bg-background font-body-md text-on-surface antialiased">
     <div id="root"></div>

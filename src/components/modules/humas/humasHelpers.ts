@@ -2,6 +2,8 @@
  * Utilitas bersama untuk modul Kehumasan (Humas) SMA NU Kaplongan.
  */
 
+import { sanitizeCsvCell } from '../../../utils/security';
+
 export function exportHumasCsv(
   headers: string[],
   rows: (string | number)[][],
@@ -10,8 +12,8 @@ export function exportHumasCsv(
   const csv =
     '\uFEFF' +
     [
-      headers.join(','),
-      ...rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))
+      headers.map((h) => `"${sanitizeCsvCell(h)}"`).join(','),
+      ...rows.map((r) => r.map((v) => `"${sanitizeCsvCell(v)}"`).join(','))
     ].join('\r\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);

@@ -19,6 +19,7 @@ import {
   SignatureFormatMode,
   SignatureFormatSelector
 } from '../common/DocumentSignatureBlock';
+import { sanitizeCsvCell } from '../../utils/security';
 
 // Pemetaan resmi Wali Kelas SMA NU Kaplongan untuk 30 Rombel Kurikulum Merdeka
 export const DEFAULT_WALI_MAP: Record<string, string> = {
@@ -808,22 +809,27 @@ export const BendaharaKeuanganView: React.FC<BendaharaKeuanganViewProps> = ({
       return;
     }
     const headers = ['No', 'Nama Siswa', 'JK', 'Kelas', 'Wali Kelas', 'Tahun Lalu', 'Daftar Ulang', 'Syahriyah (Jul-Des)', 'Lain-lain', 'Jumlah Tunggakan', 'Status PIP', 'Keterangan'];
-    const rows = filteredPembayaran.map((item, index) => [
+    const safeRows = filteredPembayaran.map((item, index) => [
       index + 1,
-      `"${item.nama}"`,
+      item.nama,
       item.jenisKelamin,
-      `"${item.rombel}"`,
-      `"${item.waliKelas}"`,
+      item.rombel,
+      item.waliKelas,
       item.sisaTahunLalu,
       item.sisaDaftarUlang,
       item.sisaSyahriyah,
       item.sisaLainLain,
       item.sisaTunggakan,
-      `"${item.pipStatus}"`,
-      `"${item.status}${item.pipStatus === 'Penerima Aktif' ? ' (PIP BNI Rp ' + item.nominalPip.toLocaleString('id-ID') + ')' : ''}"`
+      item.pipStatus,
+      `${item.status}${item.pipStatus === 'Penerima Aktif' ? ' (PIP BNI Rp ' + item.nominalPip.toLocaleString('id-ID') + ')' : ''}`
     ]);
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
+    const csvContent =
+      'data:text/csv;charset=utf-8,\uFEFF' +
+      [
+        headers.map((h) => `"${sanitizeCsvCell(h)}"`).join(','),
+        ...safeRows.map((row) => row.map((cell) => `"${sanitizeCsvCell(cell)}"`).join(','))
+      ].join('\n');
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
