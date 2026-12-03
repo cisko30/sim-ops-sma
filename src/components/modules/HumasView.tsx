@@ -5,6 +5,9 @@ import {
   HumasKemitraanEntry,
   HumasPublikasiEntry,
   HumasJurnalEntry,
+  HumasPerizinanEntry,
+  HumasStudiKampusEntry,
+  HumasAgendaEntry,
   KATEGORI_KEGIATAN_HUMAS
 } from '../../types/humas';
 import { KopSuratSlip } from './finance/SlipHonorGuruView';
@@ -13,11 +16,19 @@ import {
   SignatureFormatMode,
   SignatureFormatSelector
 } from '../common/DocumentSignatureBlock';
+import { HumasPerizinanView } from './humas/HumasPerizinanView';
+import { HumasStudiKampusView } from './humas/HumasStudiKampusView';
+import { HumasAgendaTugasView } from './humas/HumasAgendaTugasView';
+import { HumasLaporanView } from './humas/HumasLaporanView';
 
 export type HumasSubType =
-  | 'humas-buku-tamu'
+  | 'humas-perizinan'
+  | 'humas-studi-kampus'
   | 'humas-kemitraan'
+  | 'humas-agenda'
   | 'humas-publikasi'
+  | 'humas-buku-tamu'
+  | 'humas-laporan'
   | 'humas-spmb'
   | 'humas-surat'
   | 'humas-jurnal';
@@ -29,10 +40,17 @@ interface HumasViewProps {
   kemitraanList?: HumasKemitraanEntry[];
   publikasiList?: HumasPublikasiEntry[];
   jurnalHumasList?: HumasJurnalEntry[];
+  perizinanList?: HumasPerizinanEntry[];
+  studiKampusList?: HumasStudiKampusEntry[];
+  agendaList?: HumasAgendaEntry[];
   onUpdateTamu?: (items: HumasTamuEntry[]) => void;
   onUpdateKemitraan?: (items: HumasKemitraanEntry[]) => void;
   onUpdatePublikasi?: (items: HumasPublikasiEntry[]) => void;
   onUpdateJurnalHumas?: (items: HumasJurnalEntry[]) => void;
+  onUpdatePerizinan?: (items: HumasPerizinanEntry[]) => void;
+  onUpdateStudiKampus?: (items: HumasStudiKampusEntry[]) => void;
+  onUpdateAgenda?: (items: HumasAgendaEntry[]) => void;
+  onNavigateTab?: (path: string) => void;
   onUpdateSchoolInfo?: (updated: SchoolInfo) => void;
   onShowToast: (msg: string) => void;
   onAddActivity?: (title: string, desc: string) => void;
@@ -78,10 +96,17 @@ export const HumasView: React.FC<HumasViewProps> = ({
   kemitraanList = [],
   publikasiList = [],
   jurnalHumasList = [],
+  perizinanList = [],
+  studiKampusList = [],
+  agendaList = [],
   onUpdateTamu,
   onUpdateKemitraan,
   onUpdatePublikasi,
   onUpdateJurnalHumas,
+  onUpdatePerizinan,
+  onUpdateStudiKampus,
+  onUpdateAgenda,
+  onNavigateTab,
   onUpdateSchoolInfo,
   onShowToast,
   onAddActivity
@@ -515,6 +540,53 @@ _${namaSekolah} • ${spmbKontak}_`;
   return (
     <div className="flex flex-col gap-5">
       {humasLeaderModal}
+
+      {subType === 'humas-perizinan' && (
+        <HumasPerizinanView
+          schoolInfo={schoolInfo}
+          list={perizinanList}
+          onUpdate={(items) => onUpdatePerizinan?.(items)}
+          onShowToast={onShowToast}
+          onAddActivity={onAddActivity}
+        />
+      )}
+
+      {subType === 'humas-studi-kampus' && (
+        <HumasStudiKampusView
+          schoolInfo={schoolInfo}
+          list={studiKampusList}
+          onUpdate={(items) => onUpdateStudiKampus?.(items)}
+          onShowToast={onShowToast}
+          onAddActivity={onAddActivity}
+        />
+      )}
+
+      {subType === 'humas-agenda' && (
+        <HumasAgendaTugasView
+          schoolInfo={schoolInfo}
+          list={agendaList}
+          onUpdate={(items) => onUpdateAgenda?.(items)}
+          jurnalHumasList={jurnalHumasList}
+          onUpdateJurnalHumas={onUpdateJurnalHumas}
+          onShowToast={onShowToast}
+          onAddActivity={onAddActivity}
+        />
+      )}
+
+      {subType === 'humas-laporan' && (
+        <HumasLaporanView
+          schoolInfo={schoolInfo}
+          perizinanList={perizinanList}
+          studiKampusList={studiKampusList}
+          kemitraanList={kemitraanList}
+          agendaList={agendaList}
+          publikasiList={publikasiList}
+          tamuList={tamuList}
+          jurnalHumasList={jurnalHumasList}
+          onNavigateTab={onNavigateTab}
+          onShowToast={onShowToast}
+        />
+      )}
 
       {/* 1. BUKU TAMU & KUNJUNGAN DINAS */}
       {subType === 'humas-buku-tamu' && (

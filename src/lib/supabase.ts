@@ -21,7 +21,10 @@ import {
   HumasTamuEntry,
   HumasKemitraanEntry,
   HumasPublikasiEntry,
-  HumasJurnalEntry
+  HumasJurnalEntry,
+  HumasPerizinanEntry,
+  HumasStudiKampusEntry,
+  HumasAgendaEntry
 } from '../types/humas';
 
 export interface SupabaseConfig {
@@ -48,6 +51,9 @@ export interface SupabaseSyncPayload {
   humasKemitraanList?: HumasKemitraanEntry[];
   humasPublikasiList?: HumasPublikasiEntry[];
   humasJurnalList?: HumasJurnalEntry[];
+  humasPerizinanList?: HumasPerizinanEntry[];
+  humasStudiKampusList?: HumasStudiKampusEntry[];
+  humasAgendaList?: HumasAgendaEntry[];
   schoolInfo: SchoolInfo;
   isCleared: boolean;
   version: string;

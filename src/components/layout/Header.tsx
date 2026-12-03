@@ -247,7 +247,7 @@ export const Header: React.FC<HeaderProps> = ({
                 if (nextRole === 'Bendahara' || nextRole === 'Wali Kelas') {
                   onNavigate?.('tunggakan-dan-spp');
                 } else if (nextRole === 'Humas') {
-                  onNavigate?.('humas-buku-tamu');
+                  onNavigate?.('humas-perizinan');
                 }
               }}
               className="bg-transparent text-xs font-bold text-on-surface dark:text-slate-200 cursor-pointer focus:outline-none pr-1"

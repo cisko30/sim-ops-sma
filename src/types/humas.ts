@@ -48,8 +48,50 @@ export interface HumasJurnalEntry {
   status: 'Selesai' | 'Dalam Proses';
 }
 
+export interface HumasPerizinanEntry {
+  id: string;
+  nomorSurat: string;
+  tanggalPengajuan: string;
+  tanggalKegiatan: string;
+  namaKegiatan: string;
+  penyelenggara: string;
+  lokasi: string;
+  penanggungJawab: string;
+  pesertaSasaran: string;
+  statusIzin: 'Menunggu Persetujuan' | 'Disetujui Kepsek' | 'Perlu Revisi' | 'Selesai Terlaksana';
+  catatanDisposisi?: string;
+}
+
+export interface HumasStudiKampusEntry {
+  id: string;
+  namaProgram: string;
+  kampusTujuan: string;
+  kotaTujuan: string;
+  tanggalPelaksanaan: string;
+  kelasSasaran: string;
+  jumlahSiswa: number;
+  jumlahPendamping: number;
+  koordinator: string;
+  estimasiBiayaPerSiswa: number;
+  status: 'Perencanaan' | 'Izin Terbit' | 'Berangkat / Terlaksana' | 'Selesai & Laporan';
+  catatan?: string;
+}
+
+export interface HumasAgendaEntry {
+  id: string;
+  tanggal: string;
+  waktu: string;
+  judulAgenda: string;
+  kategori: 'Koordinasi Internal' | 'Kunjungan / Tamu' | 'Publikasi & Media' | 'Perizinan & Studi Kampus' | 'Kemitraan & Komite';
+  penanggungJawab: string;
+  prioritas: 'Tinggi' | 'Sedang' | 'Rendah';
+  status: 'Belum Mulai' | 'Sedang Dikerjakan' | 'Selesai';
+  catatan?: string;
+}
+
 export const KATEGORI_KEGIATAN_HUMAS: string[] = [
   'Penerimaan Tamu & Kunjungan Dinas',
+  'Perizinan Kegiatan & Studi Kampus',
   'Publikasi & Dokumentasi Media Sekolah',
   'Kemitraan Eksternal / DUDI / Perguruan Tinggi',
   'Komunikasi Komite & Wali Murid',

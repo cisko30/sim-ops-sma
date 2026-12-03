@@ -145,30 +145,24 @@ const NAV_BIDANG_GROUPS: NavBidangGroup[] = [
     headerColor: 'text-rose-600 dark:text-rose-400',
     sections: [
       {
-        title: 'Buku Tamu & Kemitraan',
+        title: 'Program & Kemitraan',
         icon: 'handshake',
         iconClass: 'text-rose-600 dark:text-rose-400 bg-rose-500/12',
         items: [
-          { name: 'Buku Tamu & Kunjungan', path: 'humas-buku-tamu', icon: 'menu_book', indicator: true },
-          { name: 'Mitra, DUDI & Alumni', path: 'humas-kemitraan', icon: 'groups' }
+          { name: 'Perizinan Kegiatan', path: 'humas-perizinan', icon: 'assignment_turned_in', indicator: true },
+          { name: 'Studi Kampus', path: 'humas-studi-kampus', icon: 'school' },
+          { name: 'Kerja Sama & Mitra', path: 'humas-kemitraan', icon: 'handshake' }
         ]
       },
       {
-        title: 'Publikasi & Info SPMB',
+        title: 'Operasional & Humas',
         icon: 'campaign',
         iconClass: 'text-cyan-600 dark:text-cyan-400 bg-cyan-500/12',
         items: [
-          { name: 'Berita & Dokumentasi', path: 'humas-publikasi', icon: 'newspaper' },
-          { name: 'Info SPMB & Broadcast WA', path: 'humas-spmb', icon: 'share' }
-        ]
-      },
-      {
-        title: 'Surat & Jurnal Humas',
-        icon: 'mark_email_read',
-        iconClass: 'text-purple-600 dark:text-purple-400 bg-purple-500/12',
-        items: [
-          { name: 'Surat Edaran & Undangan', path: 'humas-surat', icon: 'mail' },
-          { name: 'Jurnal Harian Humas', path: 'humas-jurnal', icon: 'edit_calendar' }
+          { name: 'Agenda & Tugas', path: 'humas-agenda', icon: 'event_available' },
+          { name: 'Publikasi & Berita', path: 'humas-publikasi', icon: 'campaign' },
+          { name: 'Buku Tamu', path: 'humas-buku-tamu', icon: 'menu_book' },
+          { name: 'Laporan Humas', path: 'humas-laporan', icon: 'bar_chart' }
         ]
       }
     ]
@@ -228,7 +222,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       return {
         name: school.humasName?.trim() || 'Wakasek Humas',
         role: 'Bidang Kehumasan & Kemitraan',
-        targetPath: 'humas-publikasi'
+        targetPath: 'humas-perizinan'
       };
     }
     return {

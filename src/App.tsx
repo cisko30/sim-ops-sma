@@ -19,7 +19,10 @@ import {
   HumasTamuEntry,
   HumasKemitraanEntry,
   HumasPublikasiEntry,
-  HumasJurnalEntry
+  HumasJurnalEntry,
+  HumasPerizinanEntry,
+  HumasStudiKampusEntry,
+  HumasAgendaEntry
 } from './types/humas';
 import {
   getSupabaseConfig,
@@ -424,6 +427,36 @@ export const App: React.FC = () => {
     } catch (e) { console.error(e); }
     return [];
   });
+  const [humasPerizinanList, setHumasPerizinanList] = useState<HumasPerizinanEntry[]>(() => {
+    try {
+      const saved = localStorage.getItem('simops_humas_perizinan');
+      if (saved !== null) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (e) { console.error(e); }
+    return [];
+  });
+  const [humasStudiKampusList, setHumasStudiKampusList] = useState<HumasStudiKampusEntry[]>(() => {
+    try {
+      const saved = localStorage.getItem('simops_humas_studi_kampus');
+      if (saved !== null) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (e) { console.error(e); }
+    return [];
+  });
+  const [humasAgendaList, setHumasAgendaList] = useState<HumasAgendaEntry[]>(() => {
+    try {
+      const saved = localStorage.getItem('simops_humas_agenda');
+      if (saved !== null) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (e) { console.error(e); }
+    return [];
+  });
 
   // Cloud Sync state (Supabase PostgreSQL Cloud + Cloudflare Pages KV Fallback)
   const [isCloudSyncing, setIsCloudSyncing] = useState<boolean>(false);
@@ -463,6 +496,9 @@ export const App: React.FC = () => {
       setHumasKemitraanList([]);
       setHumasPublikasiList([]);
       setHumasJurnalList([]);
+      setHumasPerizinanList([]);
+      setHumasStudiKampusList([]);
+      setHumasAgendaList([]);
       if (cloudData.schoolInfo) {
         setSchoolInfo(cloudData.schoolInfo);
         localStorage.setItem('simops_school_info', JSON.stringify(cloudData.schoolInfo));
@@ -486,6 +522,9 @@ export const App: React.FC = () => {
       localStorage.setItem('simops_humas_kemitraan', '[]');
       localStorage.setItem('simops_humas_publikasi', '[]');
       localStorage.setItem('simops_humas_jurnal', '[]');
+      localStorage.setItem('simops_humas_perizinan', '[]');
+      localStorage.setItem('simops_humas_studi_kampus', '[]');
+      localStorage.setItem('simops_humas_agenda', '[]');
     } else {
       localStorage.removeItem('simops_db_cleared');
 
@@ -582,10 +621,22 @@ export const App: React.FC = () => {
         setHumasJurnalList(cloudData.humasJurnalList);
         localStorage.setItem('simops_humas_jurnal', JSON.stringify(cloudData.humasJurnalList));
       }
+      if (Array.isArray(cloudData.humasPerizinanList)) {
+        setHumasPerizinanList(cloudData.humasPerizinanList);
+        localStorage.setItem('simops_humas_perizinan', JSON.stringify(cloudData.humasPerizinanList));
+      }
+      if (Array.isArray(cloudData.humasStudiKampusList)) {
+        setHumasStudiKampusList(cloudData.humasStudiKampusList);
+        localStorage.setItem('simops_humas_studi_kampus', JSON.stringify(cloudData.humasStudiKampusList));
+      }
+      if (Array.isArray(cloudData.humasAgendaList)) {
+        setHumasAgendaList(cloudData.humasAgendaList);
+        localStorage.setItem('simops_humas_agenda', JSON.stringify(cloudData.humasAgendaList));
+      }
     }
   };
 
-  // Helper terpusat untuk membentuk snapshot lengkap 17 entitas
+  // Helper terpusat untuk membentuk snapshot lengkap 20 entitas
   const buildFullSyncPayload = (overrides?: Record<string, any>) => {
     const baseData = {
       gtkList,
@@ -605,6 +656,9 @@ export const App: React.FC = () => {
       humasKemitraanList,
       humasPublikasiList,
       humasJurnalList,
+      humasPerizinanList,
+      humasStudiKampusList,
+      humasAgendaList,
       schoolInfo,
       ...overrides
     };
@@ -624,6 +678,9 @@ export const App: React.FC = () => {
       baseData.humasKemitraanList.length > 0 ||
       baseData.humasPublikasiList.length > 0 ||
       baseData.humasJurnalList.length > 0 ||
+      baseData.humasPerizinanList.length > 0 ||
+      baseData.humasStudiKampusList.length > 0 ||
+      baseData.humasAgendaList.length > 0 ||
       Object.keys(baseData.paymentOverrides || {}).length > 0 ||
       Object.keys(baseData.honorOverrides || {}).length > 0;
 
@@ -878,7 +935,7 @@ export const App: React.FC = () => {
         clearTimeout(syncDebounceTimerRef.current);
       }
     };
-  }, [gtkList, siswaList, rombelList, mapelList, journals, activities, transaksiList, paymentOverrides, honorSettings, honorOverrides, jurnalKasList, jurnalKerjaBendahara, simulasiJtmDrafts, humasTamuList, humasKemitraanList, humasPublikasiList, humasJurnalList, schoolInfo]);
+  }, [gtkList, siswaList, rombelList, mapelList, journals, activities, transaksiList, paymentOverrides, honorSettings, honorOverrides, jurnalKasList, jurnalKerjaBendahara, simulasiJtmDrafts, humasTamuList, humasKemitraanList, humasPublikasiList, humasJurnalList, humasPerizinanList, humasStudiKampusList, humasAgendaList, schoolInfo]);
 
   // Modals state
   const [jurnalModalOpen, setJurnalModalOpen] = useState(false);
@@ -930,6 +987,9 @@ export const App: React.FC = () => {
     setHumasKemitraanList([]);
     setHumasPublikasiList([]);
     setHumasJurnalList([]);
+    setHumasPerizinanList([]);
+    setHumasStudiKampusList([]);
+    setHumasAgendaList([]);
     localStorage.setItem('sim_ops_master_gtk', '[]');
     localStorage.setItem('sim_ops_master_siswa', '[]');
     localStorage.setItem('sim_ops_master_rombel', '[]');
@@ -946,6 +1006,9 @@ export const App: React.FC = () => {
     localStorage.setItem('simops_humas_kemitraan', '[]');
     localStorage.setItem('simops_humas_publikasi', '[]');
     localStorage.setItem('simops_humas_jurnal', '[]');
+    localStorage.setItem('simops_humas_perizinan', '[]');
+    localStorage.setItem('simops_humas_studi_kampus', '[]');
+    localStorage.setItem('simops_humas_agenda', '[]');
 
     try {
       setIsCloudSyncing(true);
@@ -966,6 +1029,9 @@ export const App: React.FC = () => {
         humasKemitraanList: [],
         humasPublikasiList: [],
         humasJurnalList: [],
+        humasPerizinanList: [],
+        humasStudiKampusList: [],
+        humasAgendaList: [],
         isCleared: true,
         updatedAt: new Date().toISOString()
       });
@@ -1067,6 +1133,9 @@ export const App: React.FC = () => {
       if (Array.isArray(data.humasKemitraanList)) setHumasKemitraanList(data.humasKemitraanList);
       if (Array.isArray(data.humasPublikasiList)) setHumasPublikasiList(data.humasPublikasiList);
       if (Array.isArray(data.humasJurnalList)) setHumasJurnalList(data.humasJurnalList);
+      if (Array.isArray(data.humasPerizinanList)) setHumasPerizinanList(data.humasPerizinanList);
+      if (Array.isArray(data.humasStudiKampusList)) setHumasStudiKampusList(data.humasStudiKampusList);
+      if (Array.isArray(data.humasAgendaList)) setHumasAgendaList(data.humasAgendaList);
       handleUpdateSchoolInfo(reconciled.schoolInfo);
       showToast("Database berhasil dipulihkan & disinkronkan dari file cadangan JSON!");
     }
@@ -1340,6 +1409,30 @@ export const App: React.FC = () => {
         };
 
       // Kehumasan (Humas)
+      case 'humas-perizinan':
+        return {
+          section: 'Kehumasan (Humas)',
+          title: 'Perizinan Kegiatan Sekolah & Eksternal',
+          subtitle: 'Pengajuan izin kegiatan siswa/organisasi, status persetujuan Kepsek, dan cetak surat izin A4'
+        };
+      case 'humas-studi-kampus':
+        return {
+          section: 'Kehumasan (Humas)',
+          title: 'Program Studi Kampus & Kunjungan Edukasi',
+          subtitle: 'Perencanaan kunjungan perguruan tinggi, koordinator pendamping, estimasi biaya, dan laporan A4'
+        };
+      case 'humas-agenda':
+        return {
+          section: 'Kehumasan (Humas)',
+          title: 'Agenda & Tugas Operasional Humas',
+          subtitle: 'Penjadwalan agenda kehumasan, pemantauan prioritas tugas, dan sinkronisasi ke Jurnal Humas'
+        };
+      case 'humas-laporan':
+        return {
+          section: 'Kehumasan (Humas)',
+          title: 'Laporan Terpadu Bidang Kehumasan (Humas)',
+          subtitle: 'Rekapitulasi menyeluruh perizinan, studi kampus, mitra, publikasi, buku tamu, & kinerja Humas'
+        };
       case 'humas-buku-tamu':
         return {
           section: 'Kehumasan (Humas)',
@@ -1633,6 +1726,46 @@ export const App: React.FC = () => {
                   )}
                 </div>
               )}
+
+            {/* KEHUMASAN (HUMAS): UNIFIED SUB-NAV TABS */}
+            {[
+              'humas-perizinan',
+              'humas-studi-kampus',
+              'humas-kemitraan',
+              'humas-agenda',
+              'humas-publikasi',
+              'humas-buku-tamu',
+              'humas-laporan',
+              'humas-spmb',
+              'humas-surat',
+              'humas-jurnal'
+            ].includes(currentPath) && (
+              <div className="no-print print:hidden mb-4 flex items-center gap-1.5 p-1 rounded-2xl bg-surface-container-lowest border border-surface-container shadow-sm overflow-x-auto">
+                {[
+                  { path: 'humas-perizinan', label: 'Perizinan Kegiatan', icon: 'assignment_turned_in' },
+                  { path: 'humas-studi-kampus', label: 'Studi Kampus', icon: 'school' },
+                  { path: 'humas-kemitraan', label: 'Kerja Sama & Mitra', icon: 'handshake' },
+                  { path: 'humas-agenda', label: 'Agenda & Tugas', icon: 'event_available' },
+                  { path: 'humas-publikasi', label: 'Publikasi & Berita', icon: 'campaign' },
+                  { path: 'humas-buku-tamu', label: 'Buku Tamu', icon: 'menu_book' },
+                  { path: 'humas-laporan', label: 'Laporan Humas', icon: 'bar_chart' }
+                ].map((tab) => (
+                  <button
+                    key={tab.path}
+                    type="button"
+                    onClick={() => setCurrentPath(tab.path)}
+                    className={`px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 cursor-pointer ${
+                      currentPath === tab.path
+                        ? 'bg-primary text-white shadow-md'
+                        : 'text-on-surface-variant hover:text-primary hover:bg-surface-container-low'
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-base">{tab.icon}</span>
+                    <span>{tab.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
 
             {/* DYNAMIC CONTENT ROUTER (Instant In-Memory Rendering) */}
             {currentPath === 'dashboard-jurnal' && (
@@ -2026,9 +2159,13 @@ export const App: React.FC = () => {
 
             {/* 9. Kehumasan (Humas) Views */}
             {[
-              'humas-buku-tamu',
+              'humas-perizinan',
+              'humas-studi-kampus',
               'humas-kemitraan',
+              'humas-agenda',
               'humas-publikasi',
+              'humas-buku-tamu',
+              'humas-laporan',
               'humas-spmb',
               'humas-surat',
               'humas-jurnal'
@@ -2040,6 +2177,9 @@ export const App: React.FC = () => {
                   kemitraanList={humasKemitraanList}
                   publikasiList={humasPublikasiList}
                   jurnalHumasList={humasJurnalList}
+                  perizinanList={humasPerizinanList}
+                  studiKampusList={humasStudiKampusList}
+                  agendaList={humasAgendaList}
                   onUpdateTamu={(items) => {
                     setHumasTamuList(items);
                     try { localStorage.setItem('simops_humas_tamu', JSON.stringify(items)); } catch (e) { console.error(e); }
@@ -2056,6 +2196,19 @@ export const App: React.FC = () => {
                     setHumasJurnalList(items);
                     try { localStorage.setItem('simops_humas_jurnal', JSON.stringify(items)); } catch (e) { console.error(e); }
                   }}
+                  onUpdatePerizinan={(items) => {
+                    setHumasPerizinanList(items);
+                    try { localStorage.setItem('simops_humas_perizinan', JSON.stringify(items)); } catch (e) { console.error(e); }
+                  }}
+                  onUpdateStudiKampus={(items) => {
+                    setHumasStudiKampusList(items);
+                    try { localStorage.setItem('simops_humas_studi_kampus', JSON.stringify(items)); } catch (e) { console.error(e); }
+                  }}
+                  onUpdateAgenda={(items) => {
+                    setHumasAgendaList(items);
+                    try { localStorage.setItem('simops_humas_agenda', JSON.stringify(items)); } catch (e) { console.error(e); }
+                  }}
+                  onNavigateTab={(path) => setCurrentPath(path)}
                   onUpdateSchoolInfo={handleUpdateSchoolInfo}
                   onShowToast={showToast}
                   onAddActivity={(title, desc) => {
