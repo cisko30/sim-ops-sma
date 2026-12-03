@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { SiswaItem, RombelItem, GTKItem, DAFTAR_30_ROMBEL } from '../../data/modulesData';
-import { SchoolInfo } from '../../types';
+import { SchoolInfo, UserRole } from '../../types';
 import {
   PembayaranItem,
   TransaksiKwitansi,
@@ -91,7 +91,13 @@ export function sortRombelsNaturally(rombels: string[]): string[] {
 }
 
 interface BendaharaKeuanganViewProps {
-  subType: 'tunggakan-dan-spp' | 'riwayat-kwitansi-bayar' | 'rekap-surat-tunggakan' | 'slip-honor-guru' | 'jurnal-bendahara';
+  subType:
+    | 'tunggakan-dan-spp'
+    | 'riwayat-kwitansi-bayar'
+    | 'rekap-surat-tunggakan'
+    | 'slip-honor-guru'
+    | 'jurnal-bendahara'
+    | 'jurnal-kerja-bendahara';
   schoolInfo?: SchoolInfo;
   gtkList?: GTKItem[];
   siswaList?: SiswaItem[];
@@ -115,7 +121,7 @@ interface BendaharaKeuanganViewProps {
   onShowToast: (msg: string) => void;
   onNavigateToSiswa?: () => void;
   onAddActivity?: (title: string, desc: string) => void;
-  activeRole?: 'OPS' | 'Kurikulum' | 'Kepsek' | 'Bendahara' | 'Wali Kelas';
+  activeRole?: UserRole;
 }
 
 const BULAN_SEMESTER_GANJIL = ['Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -918,7 +924,7 @@ export const BendaharaKeuanganView: React.FC<BendaharaKeuanganViewProps> = ({
   }
 
   // Mode khusus: Jurnal Bendahara (Buku Kas Umum & Jurnal Kerja Harian Bendahara)
-  if (subType === 'jurnal-bendahara') {
+  if (subType === 'jurnal-bendahara' || subType === 'jurnal-kerja-bendahara') {
     return (
       <JurnalBendaharaView
         schoolInfo={schoolInfo}
@@ -934,6 +940,7 @@ export const BendaharaKeuanganView: React.FC<BendaharaKeuanganViewProps> = ({
         onShowToast={onShowToast}
         onAddActivity={onAddActivity}
         activeRole={activeRole}
+        initialTab={subType === 'jurnal-kerja-bendahara' ? 'harian' : 'kas'}
       />
     );
   }

@@ -13,7 +13,13 @@ import { SCHOOL_INFO, ACTIVITIES } from './data/mockData';
 import { INITIAL_JOURNALS } from './data/mockJournals';
 import { MOCK_GTK_LIST, MOCK_SISWA_LIST, MOCK_ROMBEL_LIST, DEFAULT_MAPEL_LIST, GTKItem, SiswaItem, RombelItem, MapelItem } from './data/modulesData';
 import { DailyJournal } from './types/journal';
-import { SchoolInfo, ActivityLog } from './types';
+import { SchoolInfo, ActivityLog, UserRole } from './types';
+import {
+  HumasTamuEntry,
+  HumasKemitraanEntry,
+  HumasPublikasiEntry,
+  HumasJurnalEntry
+} from './types/humas';
 import {
   getSupabaseConfig,
   fetchFullStateFromSupabase,
@@ -43,6 +49,7 @@ import { LaporanJadwalView } from './components/modules/LaporanJadwalView';
 import { AktivitasTerbaruView } from './components/modules/AktivitasTerbaruView';
 import { OperatorSkillsView } from './components/modules/OperatorSkillsView';
 import { BendaharaKeuanganView } from './components/modules/BendaharaKeuanganView';
+import { HumasView } from './components/modules/HumasView';
 import {
   TransaksiKwitansi,
   PembayaranItem,
@@ -284,7 +291,7 @@ export const App: React.FC = () => {
   }, [activities]);
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [activeRole, setActiveRole] = useState<'OPS' | 'Kurikulum' | 'Kepsek' | 'Bendahara' | 'Wali Kelas'>('OPS');
+  const [activeRole, setActiveRole] = useState<UserRole>('OPS');
 
   // Keuangan & Bendahara State (Disinkronkan dengan Cloud & LocalStorage)
   const [transaksiList, setTransaksiList] = useState<TransaksiKwitansi[]>(() => {
@@ -374,6 +381,48 @@ export const App: React.FC = () => {
     }
     return [];
   });
+
+  // Kehumasan (Humas) State
+  const [humasTamuList, setHumasTamuList] = useState<HumasTamuEntry[]>(() => {
+    try {
+      const saved = localStorage.getItem('simops_humas_tamu');
+      if (saved !== null) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (e) { console.error(e); }
+    return [];
+  });
+  const [humasKemitraanList, setHumasKemitraanList] = useState<HumasKemitraanEntry[]>(() => {
+    try {
+      const saved = localStorage.getItem('simops_humas_kemitraan');
+      if (saved !== null) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (e) { console.error(e); }
+    return [];
+  });
+  const [humasPublikasiList, setHumasPublikasiList] = useState<HumasPublikasiEntry[]>(() => {
+    try {
+      const saved = localStorage.getItem('simops_humas_publikasi');
+      if (saved !== null) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (e) { console.error(e); }
+    return [];
+  });
+  const [humasJurnalList, setHumasJurnalList] = useState<HumasJurnalEntry[]>(() => {
+    try {
+      const saved = localStorage.getItem('simops_humas_jurnal');
+      if (saved !== null) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (e) { console.error(e); }
+    return [];
+  });
   
   // Cloud Sync state (Supabase PostgreSQL Cloud + Cloudflare Pages KV Fallback)
   const [isCloudSyncing, setIsCloudSyncing] = useState<boolean>(false);
@@ -405,6 +454,10 @@ export const App: React.FC = () => {
       setJurnalKasList([]);
       setJurnalKerjaBendahara([]);
       setSimulasiJtmDrafts([]);
+      setHumasTamuList([]);
+      setHumasKemitraanList([]);
+      setHumasPublikasiList([]);
+      setHumasJurnalList([]);
       localStorage.setItem('sim_ops_master_gtk', '[]');
       localStorage.setItem('sim_ops_master_siswa', '[]');
       localStorage.setItem('sim_ops_master_rombel', '[]');
@@ -416,6 +469,10 @@ export const App: React.FC = () => {
       localStorage.setItem('simops_honor_overrides', '{}');
       localStorage.setItem('simops_jurnal_kas', '[]');
       localStorage.setItem('simops_jurnal_kerja_bendahara', '[]');
+      localStorage.setItem('simops_humas_tamu', '[]');
+      localStorage.setItem('simops_humas_kemitraan', '[]');
+      localStorage.setItem('simops_humas_publikasi', '[]');
+      localStorage.setItem('simops_humas_jurnal', '[]');
     } else {
       localStorage.removeItem('simops_db_cleared');
       if (Array.isArray(cloudData.gtkList)) {
@@ -481,6 +538,22 @@ export const App: React.FC = () => {
       if (Array.isArray(cloudData.simulasiJtmDrafts)) {
         setSimulasiJtmDrafts(cloudData.simulasiJtmDrafts);
         localStorage.setItem('simops_simulasi_jtm', JSON.stringify(cloudData.simulasiJtmDrafts));
+      }
+      if (Array.isArray(cloudData.humasTamuList)) {
+        setHumasTamuList(cloudData.humasTamuList);
+        localStorage.setItem('simops_humas_tamu', JSON.stringify(cloudData.humasTamuList));
+      }
+      if (Array.isArray(cloudData.humasKemitraanList)) {
+        setHumasKemitraanList(cloudData.humasKemitraanList);
+        localStorage.setItem('simops_humas_kemitraan', JSON.stringify(cloudData.humasKemitraanList));
+      }
+      if (Array.isArray(cloudData.humasPublikasiList)) {
+        setHumasPublikasiList(cloudData.humasPublikasiList);
+        localStorage.setItem('simops_humas_publikasi', JSON.stringify(cloudData.humasPublikasiList));
+      }
+      if (Array.isArray(cloudData.humasJurnalList)) {
+        setHumasJurnalList(cloudData.humasJurnalList);
+        localStorage.setItem('simops_humas_jurnal', JSON.stringify(cloudData.humasJurnalList));
       }
       if (cloudData.schoolInfo) {
         setSchoolInfo(cloudData.schoolInfo);
@@ -684,6 +757,10 @@ export const App: React.FC = () => {
           jurnalKasList.length > 0 ||
           jurnalKerjaBendahara.length > 0 ||
           simulasiJtmDrafts.length > 0 ||
+          humasTamuList.length > 0 ||
+          humasKemitraanList.length > 0 ||
+          humasPublikasiList.length > 0 ||
+          humasJurnalList.length > 0 ||
           Object.keys(paymentOverrides).length > 0 ||
           Object.keys(honorOverrides).length > 0;
 
@@ -705,6 +782,10 @@ export const App: React.FC = () => {
           jurnalKasList,
           jurnalKerjaBendahara,
           simulasiJtmDrafts,
+          humasTamuList,
+          humasKemitraanList,
+          humasPublikasiList,
+          humasJurnalList,
           schoolInfo,
           isCleared: !hasAnyEntity && localStorage.getItem('simops_db_cleared') === 'true',
           updatedAt: newTimestamp,
@@ -750,7 +831,7 @@ export const App: React.FC = () => {
         clearTimeout(syncDebounceTimerRef.current);
       }
     };
-  }, [gtkList, siswaList, rombelList, mapelList, journals, activities, transaksiList, paymentOverrides, honorSettings, honorOverrides, jurnalKasList, jurnalKerjaBendahara, simulasiJtmDrafts, schoolInfo]);
+  }, [gtkList, siswaList, rombelList, mapelList, journals, activities, transaksiList, paymentOverrides, honorSettings, honorOverrides, jurnalKasList, jurnalKerjaBendahara, simulasiJtmDrafts, humasTamuList, humasKemitraanList, humasPublikasiList, humasJurnalList, schoolInfo]);
 
   // Modals state
   const [jurnalModalOpen, setJurnalModalOpen] = useState(false);
@@ -787,6 +868,10 @@ export const App: React.FC = () => {
     setJurnalKasList([]);
     setJurnalKerjaBendahara([]);
     setSimulasiJtmDrafts([]);
+    setHumasTamuList([]);
+    setHumasKemitraanList([]);
+    setHumasPublikasiList([]);
+    setHumasJurnalList([]);
     localStorage.setItem('sim_ops_master_gtk', '[]');
     localStorage.setItem('sim_ops_master_siswa', '[]');
     localStorage.setItem('sim_ops_master_rombel', '[]');
@@ -799,6 +884,10 @@ export const App: React.FC = () => {
     localStorage.setItem('simops_jurnal_kas', '[]');
     localStorage.setItem('simops_jurnal_kerja_bendahara', '[]');
     localStorage.setItem('simops_simulasi_jtm', '[]');
+    localStorage.setItem('simops_humas_tamu', '[]');
+    localStorage.setItem('simops_humas_kemitraan', '[]');
+    localStorage.setItem('simops_humas_publikasi', '[]');
+    localStorage.setItem('simops_humas_jurnal', '[]');
 
     try {
       setIsCloudSyncing(true);
@@ -817,6 +906,10 @@ export const App: React.FC = () => {
         jurnalKasList: [],
         jurnalKerjaBendahara: [],
         simulasiJtmDrafts: [],
+        humasTamuList: [],
+        humasKemitraanList: [],
+        humasPublikasiList: [],
+        humasJurnalList: [],
         schoolInfo,
         isCleared: true,
         updatedAt: newTimestamp,
@@ -914,6 +1007,10 @@ export const App: React.FC = () => {
       jurnalKasList,
       jurnalKerjaBendahara,
       simulasiJtmDrafts,
+      humasTamuList,
+      humasKemitraanList,
+      humasPublikasiList,
+      humasJurnalList,
       exportedAt: new Date().toISOString(),
       version: '2.5.0'
     };
@@ -943,6 +1040,10 @@ export const App: React.FC = () => {
       if (Array.isArray(data.jurnalKasList)) setJurnalKasList(data.jurnalKasList);
       if (Array.isArray(data.jurnalKerjaBendahara)) setJurnalKerjaBendahara(data.jurnalKerjaBendahara);
       if (Array.isArray(data.simulasiJtmDrafts)) setSimulasiJtmDrafts(data.simulasiJtmDrafts);
+      if (Array.isArray(data.humasTamuList)) setHumasTamuList(data.humasTamuList);
+      if (Array.isArray(data.humasKemitraanList)) setHumasKemitraanList(data.humasKemitraanList);
+      if (Array.isArray(data.humasPublikasiList)) setHumasPublikasiList(data.humasPublikasiList);
+      if (Array.isArray(data.humasJurnalList)) setHumasJurnalList(data.humasJurnalList);
       if (data.schoolInfo) handleUpdateSchoolInfo(data.schoolInfo);
       showToast("Database berhasil dipulihkan dari file cadangan JSON!");
     }
@@ -971,6 +1072,10 @@ export const App: React.FC = () => {
         jurnalKasList,
         jurnalKerjaBendahara,
         simulasiJtmDrafts,
+        humasTamuList,
+        humasKemitraanList,
+        humasPublikasiList,
+        humasJurnalList,
         schoolInfo,
         isCleared: false,
         updatedAt: new Date().toISOString(),
@@ -1231,9 +1336,53 @@ export const App: React.FC = () => {
         };
       case 'jurnal-bendahara':
         return {
-          section: 'Keuangan & Bendahara',
-          title: 'Jurnal Bendahara & Buku Kas Umum (BKU)',
-          subtitle: 'Pembukuan kas masuk/keluar otomatis terhubung SPP & Slip Honor serta Jurnal Kerja Harian Bendahara format A4'
+          section: 'Bendahara & Keuangan',
+          title: 'Jurnal Kas & Buku Kas Umum (BKU)',
+          subtitle: 'Pembukuan kas masuk/keluar otomatis terhubung SPP & Slip Honor format A4'
+        };
+      case 'jurnal-kerja-bendahara':
+        return {
+          section: 'Bendahara & Keuangan',
+          title: 'Jurnal Kerja Harian Bendahara',
+          subtitle: 'Catatan tugas harian bendahara sekolah beserta auto-generator & cetak A4'
+        };
+
+      // Kehumasan (Humas)
+      case 'humas-buku-tamu':
+        return {
+          section: 'Kehumasan (Humas)',
+          title: 'Buku Tamu & Kunjungan Kedinasan',
+          subtitle: 'Pencatatan tamu dinas, pengawas, mitra eksternal, dan cetak buku tamu A4'
+        };
+      case 'humas-kemitraan':
+        return {
+          section: 'Kehumasan (Humas)',
+          title: 'Mitra Instansi, DUDI, Komite & Alumni',
+          subtitle: 'Jejaring kerjasama eksternal, arsip MoU, dan koordinator kemitraan sekolah'
+        };
+      case 'humas-publikasi':
+        return {
+          section: 'Kehumasan (Humas)',
+          title: 'Berita, Dokumentasi & Publikasi Sekolah',
+          subtitle: 'Agenda liputan kegiatan sekolah, konten media sosial, dan website resmi'
+        };
+      case 'humas-spmb':
+        return {
+          section: 'Kehumasan (Humas)',
+          title: 'Info SPMB / PPDB & Broadcast Wali Murid',
+          subtitle: 'Generator pesan siaran WhatsApp untuk pengumuman resmi & penerimaan murid baru'
+        };
+      case 'humas-surat':
+        return {
+          section: 'Kehumasan (Humas)',
+          title: 'Surat Edaran & Undangan Kedinasan Humas',
+          subtitle: 'Generator surat undangan wali murid, komite, dan mitra dengan tanda tangan fleksibel'
+        };
+      case 'humas-jurnal':
+        return {
+          section: 'Kehumasan (Humas)',
+          title: 'Jurnal Harian & Laporan Kinerja Humas',
+          subtitle: 'Log aktivitas harian Wakasek Humas, auto-generator kegiatan, dan cetak laporan A4'
         };
 
       // 7. E-Arsip & Generator
@@ -1776,7 +1925,8 @@ export const App: React.FC = () => {
               'riwayat-kwitansi-bayar',
               'rekap-surat-tunggakan',
               'slip-honor-guru',
-              'jurnal-bendahara'
+              'jurnal-bendahara',
+              'jurnal-kerja-bendahara'
             ].includes(currentPath) && (
               <BendaharaKeuanganView
                 subType={currentPath as any}
@@ -1872,6 +2022,53 @@ export const App: React.FC = () => {
                     time: 'Baru saja',
                     description: desc,
                     dotColor: 'bg-emerald-500'
+                  };
+                  setActivities((prev) => [newAct, ...prev]);
+                }}
+              />
+            )}
+
+            {/* 9. Kehumasan (Humas) Views */}
+            {[
+              'humas-buku-tamu',
+              'humas-kemitraan',
+              'humas-publikasi',
+              'humas-spmb',
+              'humas-surat',
+              'humas-jurnal'
+            ].includes(currentPath) && (
+              <HumasView
+                subType={currentPath as any}
+                schoolInfo={schoolInfo}
+                tamuList={humasTamuList}
+                kemitraanList={humasKemitraanList}
+                publikasiList={humasPublikasiList}
+                jurnalHumasList={humasJurnalList}
+                onUpdateTamu={(items) => {
+                  setHumasTamuList(items);
+                  try { localStorage.setItem('simops_humas_tamu', JSON.stringify(items)); } catch (e) { console.error(e); }
+                }}
+                onUpdateKemitraan={(items) => {
+                  setHumasKemitraanList(items);
+                  try { localStorage.setItem('simops_humas_kemitraan', JSON.stringify(items)); } catch (e) { console.error(e); }
+                }}
+                onUpdatePublikasi={(items) => {
+                  setHumasPublikasiList(items);
+                  try { localStorage.setItem('simops_humas_publikasi', JSON.stringify(items)); } catch (e) { console.error(e); }
+                }}
+                onUpdateJurnalHumas={(items) => {
+                  setHumasJurnalList(items);
+                  try { localStorage.setItem('simops_humas_jurnal', JSON.stringify(items)); } catch (e) { console.error(e); }
+                }}
+                onUpdateSchoolInfo={handleUpdateSchoolInfo}
+                onShowToast={showToast}
+                onAddActivity={(title, desc) => {
+                  const newAct: ActivityLog = {
+                    id: `act-${Date.now()}`,
+                    title,
+                    time: 'Baru saja',
+                    description: desc,
+                    dotColor: 'bg-rose-500'
                   };
                   setActivities((prev) => [newAct, ...prev]);
                 }}

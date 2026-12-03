@@ -1,6 +1,6 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { GTKItem } from '../../../data/modulesData';
-import { SchoolInfo } from '../../../types';
+import { SchoolInfo, UserRole } from '../../../types';
 import {
   TransaksiKwitansi,
   HonorTarifSettings,
@@ -34,7 +34,8 @@ interface JurnalBendaharaViewProps {
   onUpdateJurnalKerja?: (items: JurnalKerjaBendaharaEntry[]) => void;
   onShowToast: (msg: string) => void;
   onAddActivity?: (title: string, desc: string) => void;
-  activeRole?: 'OPS' | 'Kurikulum' | 'Kepsek' | 'Bendahara' | 'Wali Kelas';
+  activeRole?: UserRole;
+  initialTab?: 'kas' | 'harian';
 }
 
 interface UnifiedCashRow {
@@ -120,13 +121,18 @@ export const JurnalBendaharaView: React.FC<JurnalBendaharaViewProps> = ({
   onUpdateJurnalKerja,
   onShowToast,
   onAddActivity,
-  activeRole = 'OPS'
+  activeRole = 'OPS',
+  initialTab = 'kas'
 }) => {
   const isWaliKelas = activeRole === 'Wali Kelas';
   const tarif = honorSettings || DEFAULT_HONOR_TARIF;
   const bendaharaIdentity = resolveBendaharaIdentity(honorSettings, schoolInfo);
 
-  const [activeTab, setActiveTab] = useState<'kas' | 'harian'>('kas');
+  const [activeTab, setActiveTab] = useState<'kas' | 'harian'>(initialTab);
+
+  useEffect(() => {
+    if (initialTab) setActiveTab(initialTab);
+  }, [initialTab]);
   const [filterBulan, setFilterBulan] = useState<string>('ALL');
   const [filterJenis, setFilterJenis] = useState<'ALL' | 'Pemasukan' | 'Pengeluaran'>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');

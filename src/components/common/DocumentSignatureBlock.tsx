@@ -6,6 +6,7 @@ export type SignatureFormatMode =
   | 'kepsek_only'
   | 'bendahara_only'
   | 'ops_kepsek'
+  | 'humas_kepsek'
   | 'bendahara_kepsek'
   | 'walikelas_bendahara'
   | 'kepsek_walikelas_bendahara'
@@ -36,6 +37,12 @@ export const SIGNATURE_FORMAT_OPTIONS: SignatureOptionMeta[] = [
     shortLabel: 'OPS + Kepsek',
     label: 'Operator (OPS) & Kepala Sekolah',
     description: 'Laporan Jurnal Harian OPS, Simulasi AI Kurikulum, dan Surat Kuasa Kolektif'
+  },
+  {
+    id: 'humas_kepsek',
+    shortLabel: 'Humas + Kepsek',
+    label: 'Wakasek Humas & Kepala Sekolah',
+    description: 'Surat Edaran/Undangan Eksternal, Buku Tamu, Publikasi, dan Jurnal Kerja Humas'
   },
   {
     id: 'bendahara_kepsek',
@@ -114,6 +121,8 @@ interface DocumentSignatureBlockProps {
   waliKelasName?: string;
   waliKelasSub?: string;
   operatorRoleLabel?: string;
+  humasName?: string;
+  humasNip?: string;
   compact?: boolean;
   className?: string;
 }
@@ -128,6 +137,8 @@ export const DocumentSignatureBlock: React.FC<DocumentSignatureBlockProps> = ({
   waliKelasName = 'Wali Kelas Bina',
   waliKelasSub = 'Guru Wali Kelas',
   operatorRoleLabel,
+  humasName,
+  humasNip,
   compact = false,
   className = ''
 }) => {
@@ -222,6 +233,28 @@ export const DocumentSignatureBlock: React.FC<DocumentSignatureBlockProps> = ({
           operatorTitle,
           operatorName,
           `NIP/NUPTK. ${operatorNip || '-'}`
+        )}
+        {renderPerson(
+          `${cityName}, ${resolvedDate} • Mengetahui & Mengesahkan,`,
+          principalTitle,
+          principalName,
+          `NIP/NUPTK. ${principalNip || '-'}`
+        )}
+      </div>
+    );
+  }
+
+  if (mode === 'humas_kepsek') {
+    return (
+      <div
+        className={`doc-signature-block grid grid-cols-2 gap-8 pt-5 mt-5 border-t border-slate-400 break-inside-avoid ${textSize} ${className}`}
+        style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}
+      >
+        {renderPerson(
+          'Wakil Kepala Sekolah,',
+          'Bidang Kehumasan (Humas)',
+          humasName?.trim() || schoolInfo?.humasName?.trim() || 'Wakasek Bidang Humas',
+          `NIP/NUPTK. ${humasNip?.trim() || schoolInfo?.humasNip?.trim() || '-'}`
         )}
         {renderPerson(
           `${cityName}, ${resolvedDate} • Mengetahui & Mengesahkan,`,

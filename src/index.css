@@ -367,7 +367,8 @@ html.dark #printable-report .bg-surface-container {
   #printable-report,
   #printable-slip-honor,
   #printable-jurnal-bendahara,
-  #printable-ai-simulasi {
+  #printable-ai-simulasi,
+  #printable-humas {
     position: static !important;
     display: block !important;
     width: 100% !important;

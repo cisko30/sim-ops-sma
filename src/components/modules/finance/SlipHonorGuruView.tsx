@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { GTKItem } from '../../../data/modulesData';
-import { SchoolInfo } from '../../../types';
+import { SchoolInfo, UserRole } from '../../../types';
 import {
   HonorTarifSettings,
   HonorTeacherOverride,
@@ -48,7 +48,7 @@ interface SlipHonorGuruViewProps {
   onUpdateHonorOverrides?: (overrides: Record<string, Partial<HonorTeacherOverride>>) => void;
   onShowToast: (msg: string) => void;
   onAddActivity?: (title: string, desc: string) => void;
-  activeRole?: 'OPS' | 'Kurikulum' | 'Kepsek' | 'Bendahara' | 'Wali Kelas';
+  activeRole?: UserRole;
 }
 
 const PERIODE_BULAN_OPTIONS = [

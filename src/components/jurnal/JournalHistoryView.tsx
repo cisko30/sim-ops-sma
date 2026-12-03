@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { DailyJournal, JournalActivity, JournalStatus } from '../../types/journal';
+import { UserRole } from '../../types';
 import { INITIAL_JOURNALS, CATEGORY_COLORS } from '../../data/mockJournals';
 import { AddActivityModal } from './AddActivityModal';
 
 interface JournalHistoryViewProps {
-  activeRole: 'OPS' | 'Kurikulum' | 'Kepsek' | 'Bendahara' | 'Wali Kelas';
+  activeRole: UserRole;
   journals?: DailyJournal[];
   initialSelectedDate?: string;
   onUpdateJournals?: (journals: DailyJournal[]) => void;

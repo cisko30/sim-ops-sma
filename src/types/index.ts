@@ -76,10 +76,12 @@ export interface SchoolInfo {
   principalTitle: string;
   treasurerName?: string;
   treasurerNip?: string;
+  humasName?: string;
+  humasNip?: string;
   logoUrl?: string;
   serverInfo?: string;
 }
 
-export type UserRole = 'OPS' | 'Kurikulum' | 'Kepsek' | 'Bendahara' | 'Wali Kelas';
+export type UserRole = 'OPS' | 'Kurikulum' | 'Kepsek' | 'Bendahara' | 'Humas' | 'Wali Kelas';
 
 

@@ -17,6 +17,12 @@ import {
   JurnalKerjaBendaharaEntry
 } from '../types/finance';
 import { SimulationTeacherDraft } from '../utils/aiJtmSimulator';
+import {
+  HumasTamuEntry,
+  HumasKemitraanEntry,
+  HumasPublikasiEntry,
+  HumasJurnalEntry
+} from '../types/humas';
 
 export interface SupabaseConfig {
   url: string;
@@ -38,6 +44,10 @@ export interface SupabaseSyncPayload {
   jurnalKasList?: JurnalKasEntry[];
   jurnalKerjaBendahara?: JurnalKerjaBendaharaEntry[];
   simulasiJtmDrafts?: SimulationTeacherDraft[];
+  humasTamuList?: HumasTamuEntry[];
+  humasKemitraanList?: HumasKemitraanEntry[];
+  humasPublikasiList?: HumasPublikasiEntry[];
+  humasJurnalList?: HumasJurnalEntry[];
   schoolInfo: SchoolInfo;
   isCleared: boolean;
   version: string;

@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { DailyJournal } from '../../types/journal';
 import { INITIAL_JOURNALS } from '../../data/mockJournals';
 import { SCHOOL_INFO as DEFAULT_SCHOOL_INFO } from '../../data/mockData';
-import { SchoolInfo } from '../../types';
+import { SchoolInfo, UserRole } from '../../types';
 import { HonorTarifSettings } from '../../types/finance';
 import {
   DocumentSignatureBlock,
@@ -14,7 +14,7 @@ interface JournalReportReviewViewProps {
   journals?: DailyJournal[];
   schoolInfo?: SchoolInfo;
   honorSettings?: HonorTarifSettings;
-  activeRole?: 'OPS' | 'Kurikulum' | 'Kepsek' | 'Bendahara' | 'Wali Kelas';
+  activeRole?: UserRole;
   onNavigateToProfile?: () => void;
   onShowToast: (msg: string) => void;
 }
