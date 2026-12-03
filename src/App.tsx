@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { reconcileAllMasterData, computeLiveResiduItems } from './utils/dataSyncEngine';
 import { Sidebar } from './components/layout/Sidebar';
 import { Header } from './components/layout/Header';
 import { CountdownBanner } from './components/dashboard/CountdownBanner';
@@ -449,7 +450,11 @@ export const App: React.FC = () => {
       setActivities([]);
       setTransaksiList([]);
       setPaymentOverrides({});
-      setHonorSettings(DEFAULT_HONOR_TARIF);
+      setHonorSettings(
+        cloudData.honorSettings && typeof cloudData.honorSettings === 'object'
+          ? { ...DEFAULT_HONOR_TARIF, ...cloudData.honorSettings }
+          : DEFAULT_HONOR_TARIF
+      );
       setHonorOverrides({});
       setJurnalKasList([]);
       setJurnalKerjaBendahara([]);
@@ -458,6 +463,13 @@ export const App: React.FC = () => {
       setHumasKemitraanList([]);
       setHumasPublikasiList([]);
       setHumasJurnalList([]);
+      if (cloudData.schoolInfo) {
+        setSchoolInfo(cloudData.schoolInfo);
+        localStorage.setItem('simops_school_info', JSON.stringify(cloudData.schoolInfo));
+      }
+      if (cloudData.honorSettings && typeof cloudData.honorSettings === 'object') {
+        localStorage.setItem('simops_honor_settings', JSON.stringify({ ...DEFAULT_HONOR_TARIF, ...cloudData.honorSettings }));
+      }
       localStorage.setItem('sim_ops_master_gtk', '[]');
       localStorage.setItem('sim_ops_master_siswa', '[]');
       localStorage.setItem('sim_ops_master_rombel', '[]');
@@ -469,39 +481,59 @@ export const App: React.FC = () => {
       localStorage.setItem('simops_honor_overrides', '{}');
       localStorage.setItem('simops_jurnal_kas', '[]');
       localStorage.setItem('simops_jurnal_kerja_bendahara', '[]');
+      localStorage.setItem('simops_simulasi_jtm', '[]');
       localStorage.setItem('simops_humas_tamu', '[]');
       localStorage.setItem('simops_humas_kemitraan', '[]');
       localStorage.setItem('simops_humas_publikasi', '[]');
       localStorage.setItem('simops_humas_jurnal', '[]');
     } else {
       localStorage.removeItem('simops_db_cleared');
-      if (Array.isArray(cloudData.gtkList)) {
-        setGtkList(cloudData.gtkList);
-        localStorage.setItem('sim_ops_master_gtk', JSON.stringify(cloudData.gtkList));
-      }
-      if (Array.isArray(cloudData.siswaList)) {
-        const cleanedSiswa = cloudData.siswaList.map((s: SiswaItem) => {
-          let cleanRombel = (s.rombel || '').replace(/\s*\(Fase\s+[EF]\)/gi, '').trim();
-          if (cleanRombel === 'X-A' || cleanRombel === 'X A') cleanRombel = 'X-1';
-          if (cleanRombel === 'X-B' || cleanRombel === 'X B' || cleanRombel.startsWith('X-B')) cleanRombel = 'X-2';
-          if (cleanRombel.startsWith('XI-MIPA 1')) cleanRombel = 'XI-1';
-          if (cleanRombel.startsWith('XI-MIPA 2')) cleanRombel = 'XI-2';
-          if (cleanRombel.startsWith('XII-MIPA 1')) cleanRombel = 'XII-1';
-          if (cleanRombel.startsWith('XII-IPS 1')) cleanRombel = 'XII-2';
-          return { ...s, rombel: cleanRombel };
-        });
-        setSiswaList(cleanedSiswa);
-        localStorage.setItem('sim_ops_master_siswa', JSON.stringify(cleanedSiswa));
-      }
-      if (Array.isArray(cloudData.rombelList)) {
-        const cleanedRombel = cloudData.rombelList.filter((r: RombelItem) => !['X-A', 'X-B', 'XI-MIPA 1', 'XI-MIPA 2', 'XII-MIPA 1', 'XII-IPS 1'].includes(r.namaRombel));
-        setRombelList(cleanedRombel);
-        localStorage.setItem('sim_ops_master_rombel', JSON.stringify(cleanedRombel));
-      }
-      if (Array.isArray(cloudData.mapelList)) {
-        setMapelList(cloudData.mapelList);
-        localStorage.setItem('sim_ops_master_mapel', JSON.stringify(cloudData.mapelList));
-      }
+
+      const cleanedSiswa = Array.isArray(cloudData.siswaList)
+        ? cloudData.siswaList.map((s: SiswaItem) => {
+            let cleanRombel = (s.rombel || '').replace(/\s*\(Fase\s+[EF]\)/gi, '').trim();
+            if (cleanRombel === 'X-A' || cleanRombel === 'X A') cleanRombel = 'X-1';
+            if (cleanRombel === 'X-B' || cleanRombel === 'X B' || cleanRombel.startsWith('X-B')) cleanRombel = 'X-2';
+            if (cleanRombel.startsWith('XI-MIPA 1')) cleanRombel = 'XI-1';
+            if (cleanRombel.startsWith('XI-MIPA 2')) cleanRombel = 'XI-2';
+            if (cleanRombel.startsWith('XII-MIPA 1')) cleanRombel = 'XII-1';
+            if (cleanRombel.startsWith('XII-IPS 1')) cleanRombel = 'XII-2';
+            return { ...s, rombel: cleanRombel };
+          })
+        : siswaList;
+
+      const cleanedRombel = Array.isArray(cloudData.rombelList)
+        ? cloudData.rombelList.filter((r: RombelItem) => !['X-A', 'X-B', 'XI-MIPA 1', 'XI-MIPA 2', 'XII-MIPA 1', 'XII-IPS 1'].includes(r.namaRombel))
+        : rombelList;
+
+      const mergedSettings =
+        cloudData.honorSettings && typeof cloudData.honorSettings === 'object'
+          ? { ...DEFAULT_HONOR_TARIF, ...cloudData.honorSettings }
+          : honorSettings;
+
+      const reconciled = reconcileAllMasterData({
+        gtkList: Array.isArray(cloudData.gtkList) ? cloudData.gtkList : gtkList,
+        siswaList: cleanedSiswa,
+        rombelList: cleanedRombel,
+        mapelList: Array.isArray(cloudData.mapelList) ? cloudData.mapelList : mapelList,
+        schoolInfo: cloudData.schoolInfo || schoolInfo,
+        honorSettings: mergedSettings
+      });
+
+      setGtkList(reconciled.gtkList);
+      setSiswaList(reconciled.siswaList);
+      setRombelList(reconciled.rombelList);
+      setMapelList(reconciled.mapelList);
+      setSchoolInfo(reconciled.schoolInfo);
+      setHonorSettings(reconciled.honorSettings);
+
+      localStorage.setItem('sim_ops_master_gtk', JSON.stringify(reconciled.gtkList));
+      localStorage.setItem('sim_ops_master_siswa', JSON.stringify(reconciled.siswaList));
+      localStorage.setItem('sim_ops_master_rombel', JSON.stringify(reconciled.rombelList));
+      localStorage.setItem('sim_ops_master_mapel', JSON.stringify(reconciled.mapelList));
+      localStorage.setItem('simops_school_info', JSON.stringify(reconciled.schoolInfo));
+      localStorage.setItem('simops_honor_settings', JSON.stringify(reconciled.honorSettings));
+
       if (Array.isArray(cloudData.journals)) {
         setJournals(cloudData.journals);
         localStorage.setItem('simops_journals', JSON.stringify(cloudData.journals));
@@ -517,11 +549,6 @@ export const App: React.FC = () => {
       if (cloudData.paymentOverrides && typeof cloudData.paymentOverrides === 'object') {
         setPaymentOverrides(cloudData.paymentOverrides);
         localStorage.setItem('simops_keuangan_overrides', JSON.stringify(cloudData.paymentOverrides));
-      }
-      if (cloudData.honorSettings && typeof cloudData.honorSettings === 'object') {
-        const mergedSettings = { ...DEFAULT_HONOR_TARIF, ...cloudData.honorSettings };
-        setHonorSettings(mergedSettings);
-        localStorage.setItem('simops_honor_settings', JSON.stringify(mergedSettings));
       }
       if (cloudData.honorOverrides && typeof cloudData.honorOverrides === 'object') {
         setHonorOverrides(cloudData.honorOverrides);
@@ -555,16 +582,173 @@ export const App: React.FC = () => {
         setHumasJurnalList(cloudData.humasJurnalList);
         localStorage.setItem('simops_humas_jurnal', JSON.stringify(cloudData.humasJurnalList));
       }
-      if (cloudData.schoolInfo) {
-        setSchoolInfo(cloudData.schoolInfo);
-        localStorage.setItem('simops_school_info', JSON.stringify(cloudData.schoolInfo));
-      }
     }
   };
 
-  // Core function to pull latest state from Supabase / Cloudflare KV
+  // Helper terpusat untuk membentuk snapshot lengkap 17 entitas
+  const buildFullSyncPayload = (overrides?: Record<string, any>) => {
+    const baseData = {
+      gtkList,
+      siswaList,
+      rombelList,
+      mapelList,
+      journals,
+      activities,
+      transaksiList,
+      paymentOverrides,
+      honorSettings,
+      honorOverrides,
+      jurnalKasList,
+      jurnalKerjaBendahara,
+      simulasiJtmDrafts,
+      humasTamuList,
+      humasKemitraanList,
+      humasPublikasiList,
+      humasJurnalList,
+      schoolInfo,
+      ...overrides
+    };
+
+    const hasAnyEntity =
+      baseData.gtkList.length > 0 ||
+      baseData.siswaList.length > 0 ||
+      baseData.rombelList.length > 0 ||
+      baseData.mapelList.length > 0 ||
+      baseData.journals.length > 0 ||
+      baseData.activities.length > 0 ||
+      baseData.transaksiList.length > 0 ||
+      baseData.jurnalKasList.length > 0 ||
+      baseData.jurnalKerjaBendahara.length > 0 ||
+      baseData.simulasiJtmDrafts.length > 0 ||
+      baseData.humasTamuList.length > 0 ||
+      baseData.humasKemitraanList.length > 0 ||
+      baseData.humasPublikasiList.length > 0 ||
+      baseData.humasJurnalList.length > 0 ||
+      Object.keys(baseData.paymentOverrides || {}).length > 0 ||
+      Object.keys(baseData.honorOverrides || {}).length > 0;
+
+    if (hasAnyEntity && localStorage.getItem('simops_db_cleared') === 'true') {
+      localStorage.removeItem('simops_db_cleared');
+    }
+
+    const updatedAt = overrides?.updatedAt || new Date().toISOString();
+    const isCleared =
+      typeof overrides?.isCleared === 'boolean'
+        ? overrides.isCleared
+        : !hasAnyEntity && localStorage.getItem('simops_db_cleared') === 'true';
+
+    return {
+      ...baseData,
+      isCleared,
+      updatedAt,
+      version: '2.5.0'
+    };
+  };
+
+  // Dorong snapshot serempak ke Supabase Cloud & Cloudflare KV agar selalu identik
+  const pushSnapshotToBothClouds = async (payload: any): Promise<{ sbSuccess: boolean; kvSuccess: boolean }> => {
+    let sbSuccess = false;
+    let kvSuccess = false;
+
+    const tasks: Promise<void>[] = [];
+    if (getSupabaseConfig().isConfigured) {
+      tasks.push(
+        pushFullStateToSupabase(payload)
+          .then((res) => {
+            if (res.success) sbSuccess = true;
+          })
+          .catch((e) => console.warn('Supabase push warning:', e))
+      );
+    }
+
+    tasks.push(
+      fetch('/api/database', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      })
+        .then((res) => {
+          if (res.ok) kvSuccess = true;
+        })
+        .catch((e) => console.warn('KV push warning:', e))
+    );
+
+    await Promise.all(tasks);
+
+    if (sbSuccess) setSyncEngine('supabase');
+    else if (kvSuccess) setSyncEngine('kv');
+
+    lastCloudTimestampRef.current = payload.updatedAt;
+    try { localStorage.setItem('simops_last_sync_time', payload.updatedAt); } catch (e) {}
+    const now = new Date();
+    setCloudSyncedAt(`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`);
+
+    return { sbSuccess, kvSuccess };
+  };
+
+  // Sinkronisasi menyeluruh lintas modul + Cloud Parity (Supabase <-> Cloudflare KV)
+  const syncAllData = async (silent = false) => {
+    if (isSavingRef.current) return;
+    try {
+      setIsCloudSyncing(true);
+      const reconciled = reconcileAllMasterData({
+        gtkList,
+        siswaList,
+        rombelList,
+        mapelList,
+        schoolInfo,
+        honorSettings
+      });
+
+      isApplyingCloudUpdateRef.current = true;
+      setGtkList(reconciled.gtkList);
+      setSiswaList(reconciled.siswaList);
+      setRombelList(reconciled.rombelList);
+      setMapelList(reconciled.mapelList);
+      setSchoolInfo(reconciled.schoolInfo);
+      setHonorSettings(reconciled.honorSettings);
+
+      try {
+        localStorage.setItem('sim_ops_master_gtk', JSON.stringify(reconciled.gtkList));
+        localStorage.setItem('sim_ops_master_siswa', JSON.stringify(reconciled.siswaList));
+        localStorage.setItem('sim_ops_master_rombel', JSON.stringify(reconciled.rombelList));
+        localStorage.setItem('sim_ops_master_mapel', JSON.stringify(reconciled.mapelList));
+        localStorage.setItem('simops_school_info', JSON.stringify(reconciled.schoolInfo));
+        localStorage.setItem('simops_honor_settings', JSON.stringify(reconciled.honorSettings));
+      } catch (e) {
+        console.error(e);
+      }
+
+      const payload = buildFullSyncPayload({
+        gtkList: reconciled.gtkList,
+        siswaList: reconciled.siswaList,
+        rombelList: reconciled.rombelList,
+        mapelList: reconciled.mapelList,
+        schoolInfo: reconciled.schoolInfo,
+        honorSettings: reconciled.honorSettings,
+        updatedAt: new Date().toISOString()
+      });
+
+      await pushSnapshotToBothClouds(payload);
+      isLocalDirtyRef.current = false;
+      setTimeout(() => { isApplyingCloudUpdateRef.current = false; }, 1000);
+
+      if (!silent) {
+        const adjInfo = reconciled.changesCount > 0 ? ` (${reconciled.changesCount} relasi data disesuaikan)` : '';
+        showToast(
+          `Sinkronisasi menyeluruh selesai${adjInfo}! ${reconciled.gtkList.length} GTK, ${reconciled.siswaList.length} Siswa & ${reconciled.rombelList.length} Rombel terpadu di Cloud.`
+        );
+      }
+    } catch (err) {
+      console.warn('syncAllData failed:', err);
+      if (!silent) showToast('Gagal menyinkronkan seluruh data ke server awan.');
+    } finally {
+      setIsCloudSyncing(false);
+    }
+  };
+
+  // Core function to pull latest state from Supabase & Cloudflare KV (memilih yang paling mutakhir + parity)
   const syncFromCloud = async (manual = false) => {
-    // If local state has unsaved edits in progress and this is not a manual user click, do not overwrite local state
     if (!manual && (isLocalDirtyRef.current || isSavingRef.current)) {
       return;
     }
@@ -573,133 +757,69 @@ export const App: React.FC = () => {
       setIsCloudSyncing(true);
       const sbConfig = getSupabaseConfig();
 
-      // 1. Prioritaskan Supabase jika telah dikonfigurasi
-      if (sbConfig.isConfigured) {
-        try {
-          const sbRes = await fetchFullStateFromSupabase();
-          if (sbRes.exists && sbRes.data) {
-            const cloudData = sbRes.data;
-            const cloudTime = cloudData.updatedAt || '';
-            const remoteTimestamp = new Date(cloudTime).getTime();
-            const localTimestamp = new Date(lastCloudTimestampRef.current).getTime();
-            const isRemoteNewer = !isNaN(remoteTimestamp) && (!localTimestamp || remoteTimestamp > localTimestamp);
+      const [sbSettled, kvSettled] = await Promise.allSettled([
+        sbConfig.isConfigured ? fetchFullStateFromSupabase() : Promise.resolve({ exists: false, data: null }),
+        fetch(`/api/database?t=${Date.now()}`, { cache: 'no-store' }).then(async (r) => {
+          if (!r.ok) return null;
+          const jsonResponse = await r.json();
+          const data = (jsonResponse && jsonResponse.data) ? jsonResponse.data : jsonResponse;
+          return data && typeof data === 'object' && data.exists !== false ? data : null;
+        })
+      ]);
 
-            if (manual || !isInitialLoadDoneRef.current || (isRemoteNewer && !isLocalDirtyRef.current)) {
-              isApplyingCloudUpdateRef.current = true;
-              applyCloudData(cloudData);
-              lastCloudTimestampRef.current = cloudTime;
-              try { localStorage.setItem('simops_last_sync_time', cloudTime); } catch (e) {}
-              const now = new Date();
-              const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-              setCloudSyncedAt(timeStr);
-              setSyncEngine('supabase');
-              setTimeout(() => { isApplyingCloudUpdateRef.current = false; }, 1500);
-              if (manual) showToast("Sinkronisasi Supabase Cloud PostgreSQL berhasil! Data terpadu.");
-              return;
-            } else if (!isRemoteNewer) {
-              setSyncEngine('supabase');
-              if (manual) showToast("Database lokal sudah sesuai dengan data cloud terbaru.");
-              return;
-            }
-          } else if (!sbRes.exists && !sbRes.error) {
-            // Jika database Supabase masih baru/kosong, inisialisasi dengan data master lokal
-            const baselinePayload = {
-              gtkList,
-              siswaList,
-              rombelList,
-              mapelList,
-              journals,
-              activities,
-              transaksiList,
-              paymentOverrides,
-              schoolInfo,
-              isCleared: localStorage.getItem('simops_db_cleared') === 'true',
-              updatedAt: new Date().toISOString(),
-              version: '2.5.0'
-            };
-            await pushFullStateToSupabase(baselinePayload);
-            setSyncEngine('supabase');
-            const now = new Date();
-            const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-            setCloudSyncedAt(timeStr);
-            lastCloudTimestampRef.current = baselinePayload.updatedAt;
-            try { localStorage.setItem('simops_last_sync_time', baselinePayload.updatedAt); } catch (e) {}
-            if (manual) showToast("Database Supabase berhasil diinisialisasi & disinkronkan!");
-            return;
-          }
-        } catch (sbErr) {
-          console.warn("Supabase fetch failed, fallback ke KV:", sbErr);
-        }
+      const sbData = sbSettled.status === 'fulfilled' && sbSettled.value?.exists ? sbSettled.value.data : null;
+      const kvData = kvSettled.status === 'fulfilled' && kvSettled.value && kvSettled.value.version ? kvSettled.value : null;
+
+      if (!sbData && !kvData) {
+        const baselinePayload = buildFullSyncPayload({ updatedAt: new Date().toISOString() });
+        await pushSnapshotToBothClouds(baselinePayload);
+        if (manual) showToast("Database awan berhasil diinisialisasi & disinkronkan!");
+        return;
       }
 
-      // 2. Fallback ke Cloudflare Pages Functions (/api/database)
-      const res = await fetch(`/api/database?t=${Date.now()}`, {
-        cache: 'no-store'
-      });
-      if (res.ok) {
-        const jsonResponse = await res.json();
-        const cloudData = (jsonResponse && jsonResponse.data) ? jsonResponse.data : jsonResponse;
+      const sbTime = sbData?.updatedAt ? new Date(sbData.updatedAt).getTime() : 0;
+      const kvTime = kvData?.updatedAt ? new Date(kvData.updatedAt).getTime() : 0;
+      const winner = sbData && kvData ? (kvTime > sbTime ? kvData : sbData) : (sbData || kvData);
+      const winnerEngine: 'supabase' | 'kv' = winner === sbData ? 'supabase' : 'kv';
 
-        if (jsonResponse.source === 'supabase') {
-          setSyncEngine('supabase');
-        } else {
-          setSyncEngine('kv');
+      const cloudTime = winner.updatedAt || new Date().toISOString();
+      const remoteTimestamp = new Date(cloudTime).getTime();
+      const localTimestamp = new Date(lastCloudTimestampRef.current).getTime();
+      const isRemoteNewer = !isNaN(remoteTimestamp) && (!localTimestamp || remoteTimestamp > localTimestamp);
+
+      if (manual || !isInitialLoadDoneRef.current || (isRemoteNewer && !isLocalDirtyRef.current)) {
+        isApplyingCloudUpdateRef.current = true;
+        applyCloudData(winner);
+        lastCloudTimestampRef.current = cloudTime;
+        try { localStorage.setItem('simops_last_sync_time', cloudTime); } catch (e) {}
+        const now = new Date();
+        setCloudSyncedAt(`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`);
+        setSyncEngine(sbData ? 'supabase' : winnerEngine);
+        setTimeout(() => { isApplyingCloudUpdateRef.current = false; }, 1500);
+        if (manual) {
+          showToast(
+            sbData
+              ? "Sinkronisasi Supabase Cloud PostgreSQL & Cloudflare KV berhasil! Data terpadu."
+              : "Sinkronisasi Cloudflare KV berhasil! Data terpadu."
+          );
         }
+      } else {
+        setSyncEngine(sbData ? 'supabase' : winnerEngine);
+        if (manual) showToast("Database lokal sudah sesuai dengan data cloud terbaru.");
+      }
 
-        // If cloud is empty or missing data (first run), seed it with current complete data
-        if (!cloudData || cloudData.exists === false || !cloudData.version || !cloudData.siswaList) {
-          const baselinePayload = {
-            gtkList,
-            siswaList,
-            rombelList,
-            mapelList,
-            journals,
-            activities,
-            transaksiList,
-            paymentOverrides,
-            schoolInfo,
-            isCleared: localStorage.getItem('simops_db_cleared') === 'true',
-            updatedAt: new Date().toISOString(),
-            version: '2.5.0'
-          };
-          await fetch('/api/database', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(baselinePayload)
-          });
-          const now = new Date();
-          const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-          setCloudSyncedAt(timeStr);
-          lastCloudTimestampRef.current = baselinePayload.updatedAt;
-          try { localStorage.setItem('simops_last_sync_time', baselinePayload.updatedAt); } catch (e) {}
-          if (manual) showToast("Database awan berhasil diinisialisasi & disinkronkan!");
-          return;
-        }
-
-        // Check if cloud data is newer or if this is manual refresh / initial load
-        const cloudTime = cloudData.updatedAt || '';
-        const remoteTimestamp = new Date(cloudTime).getTime();
-        const localTimestamp = new Date(lastCloudTimestampRef.current).getTime();
-        const isRemoteNewer = !isNaN(remoteTimestamp) && (!localTimestamp || remoteTimestamp > localTimestamp);
-
-        if (manual || !isInitialLoadDoneRef.current || (isRemoteNewer && !isLocalDirtyRef.current)) {
-          isApplyingCloudUpdateRef.current = true;
-          applyCloudData(cloudData);
-
-          lastCloudTimestampRef.current = cloudTime;
-          try { localStorage.setItem('simops_last_sync_time', cloudTime); } catch (e) {}
-          const now = new Date();
-          const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-          setCloudSyncedAt(timeStr);
-
-          setTimeout(() => {
-            isApplyingCloudUpdateRef.current = false;
-          }, 1500);
-
-          if (manual) {
-            showToast("Sinkronisasi berhasil! Seluruh data telah terpadu.");
-          }
-        }
+      // Parity healing: bila salah satu cloud (Supabase <-> KV) tertinggal > 2 detik atau kosong, selaraskan
+      const needsKvCatchUp = sbData && (!kvData || sbTime - kvTime > 2000);
+      const needsSbCatchUp = sbConfig.isConfigured && kvData && (!sbData || kvTime - sbTime > 2000);
+      if (needsKvCatchUp) {
+        fetch('/api/database', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(winner)
+        }).catch(() => {});
+      }
+      if (needsSbCatchUp) {
+        pushFullStateToSupabase(winner).catch(() => {});
       }
     } catch (err) {
       console.warn("Sync from cloud failed:", err);
@@ -742,81 +862,8 @@ export const App: React.FC = () => {
       try {
         isSavingRef.current = true;
         setIsCloudSyncing(true);
-        const newTimestamp = new Date().toISOString();
-        lastCloudTimestampRef.current = newTimestamp;
-        try { localStorage.setItem('simops_last_sync_time', newTimestamp); } catch (e) {}
-
-        const hasAnyEntity =
-          gtkList.length > 0 ||
-          siswaList.length > 0 ||
-          rombelList.length > 0 ||
-          mapelList.length > 0 ||
-          journals.length > 0 ||
-          activities.length > 0 ||
-          transaksiList.length > 0 ||
-          jurnalKasList.length > 0 ||
-          jurnalKerjaBendahara.length > 0 ||
-          simulasiJtmDrafts.length > 0 ||
-          humasTamuList.length > 0 ||
-          humasKemitraanList.length > 0 ||
-          humasPublikasiList.length > 0 ||
-          humasJurnalList.length > 0 ||
-          Object.keys(paymentOverrides).length > 0 ||
-          Object.keys(honorOverrides).length > 0;
-
-        if (hasAnyEntity && localStorage.getItem('simops_db_cleared') === 'true') {
-          localStorage.removeItem('simops_db_cleared');
-        }
-
-        const payload = {
-          gtkList,
-          siswaList,
-          rombelList,
-          mapelList,
-          journals,
-          activities,
-          transaksiList,
-          paymentOverrides,
-          honorSettings,
-          honorOverrides,
-          jurnalKasList,
-          jurnalKerjaBendahara,
-          simulasiJtmDrafts,
-          humasTamuList,
-          humasKemitraanList,
-          humasPublikasiList,
-          humasJurnalList,
-          schoolInfo,
-          isCleared: !hasAnyEntity && localStorage.getItem('simops_db_cleared') === 'true',
-          updatedAt: newTimestamp,
-          version: '2.5.0'
-        };
-
-        // A. Simpan ke Supabase jika aktif
-        if (getSupabaseConfig().isConfigured) {
-          try {
-            const sbSaveRes = await pushFullStateToSupabase(payload);
-            if (sbSaveRes.success) {
-              setSyncEngine('supabase');
-            }
-          } catch (sbErr) {
-            console.warn('Supabase auto-save error:', sbErr);
-          }
-        }
-
-        // B. Simpan ke KV / backend /api/database
-        try {
-          await fetch('/api/database', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-          });
-        } catch (kvErr) {
-          console.warn('KV backend save warning:', kvErr);
-        }
-
-        const now = new Date();
-        setCloudSyncedAt(`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`);
+        const payload = buildFullSyncPayload({ updatedAt: new Date().toISOString() });
+        await pushSnapshotToBothClouds(payload);
         isLocalDirtyRef.current = false;
       } catch (err) {
         console.warn('Cloud sync post failed:', err);
@@ -840,6 +887,17 @@ export const App: React.FC = () => {
   
   // Toast state
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const liveResiduItems = useMemo(
+    () => computeLiveResiduItems(siswaList, gtkList),
+    [siswaList, gtkList]
+  );
+
+  const liveValidPct = useMemo(() => {
+    const totalChecked = siswaList.length + gtkList.filter((g) => g.jenisPtk !== 'Tenaga Kependidikan').length;
+    if (totalChecked === 0) return 100;
+    return Math.max(0, Math.min(100, Math.round(((totalChecked - liveResiduItems.length) / totalChecked) * 100)));
+  }, [siswaList.length, gtkList, liveResiduItems.length]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -891,8 +949,7 @@ export const App: React.FC = () => {
 
     try {
       setIsCloudSyncing(true);
-      const newTimestamp = new Date().toISOString();
-      const clearPayload = {
+      const clearPayload = buildFullSyncPayload({
         gtkList: [],
         siswaList: [],
         rombelList: [],
@@ -901,7 +958,6 @@ export const App: React.FC = () => {
         activities: [],
         transaksiList: [],
         paymentOverrides: {},
-        honorSettings,
         honorOverrides: {},
         jurnalKasList: [],
         jurnalKerjaBendahara: [],
@@ -910,25 +966,10 @@ export const App: React.FC = () => {
         humasKemitraanList: [],
         humasPublikasiList: [],
         humasJurnalList: [],
-        schoolInfo,
         isCleared: true,
-        updatedAt: newTimestamp,
-        version: '2.5.0'
-      };
-
-      // Push ke Supabase jika aktif
-      if (getSupabaseConfig().isConfigured) {
-        await pushFullStateToSupabase(clearPayload).catch(e => console.warn("Supabase clear failed", e));
-      }
-
-      await fetch('/api/database', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(clearPayload)
+        updatedAt: new Date().toISOString()
       });
-      lastCloudTimestampRef.current = newTimestamp;
-      const now = new Date();
-      setCloudSyncedAt(`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`);
+      await pushSnapshotToBothClouds(clearPayload);
     } catch (e) {
       console.warn("Clear cloud sync failed", e);
     } finally {
@@ -940,48 +981,40 @@ export const App: React.FC = () => {
 
   const handleResetFactoryDatabase = async () => {
     localStorage.setItem('simops_db_cleared', 'false');
-    setGtkList(MOCK_GTK_LIST);
-    setSiswaList(MOCK_SISWA_LIST);
-    setRombelList(MOCK_ROMBEL_LIST);
-    setMapelList(DEFAULT_MAPEL_LIST);
+    const reconciled = reconcileAllMasterData({
+      gtkList: MOCK_GTK_LIST,
+      siswaList: MOCK_SISWA_LIST,
+      rombelList: MOCK_ROMBEL_LIST,
+      mapelList: DEFAULT_MAPEL_LIST,
+      schoolInfo,
+      honorSettings
+    });
+    setGtkList(reconciled.gtkList);
+    setSiswaList(reconciled.siswaList);
+    setRombelList(reconciled.rombelList);
+    setMapelList(reconciled.mapelList);
     setJournals(INITIAL_JOURNALS);
     setActivities(ACTIVITIES);
-    localStorage.setItem('sim_ops_master_gtk', JSON.stringify(MOCK_GTK_LIST));
-    localStorage.setItem('sim_ops_master_siswa', JSON.stringify(MOCK_SISWA_LIST));
-    localStorage.setItem('sim_ops_master_rombel', JSON.stringify(MOCK_ROMBEL_LIST));
-    localStorage.setItem('sim_ops_master_mapel', JSON.stringify(DEFAULT_MAPEL_LIST));
+    localStorage.setItem('sim_ops_master_gtk', JSON.stringify(reconciled.gtkList));
+    localStorage.setItem('sim_ops_master_siswa', JSON.stringify(reconciled.siswaList));
+    localStorage.setItem('sim_ops_master_rombel', JSON.stringify(reconciled.rombelList));
+    localStorage.setItem('sim_ops_master_mapel', JSON.stringify(reconciled.mapelList));
     localStorage.setItem('simops_journals', JSON.stringify(INITIAL_JOURNALS));
     localStorage.setItem('simops_activities', JSON.stringify(ACTIVITIES));
 
     try {
       setIsCloudSyncing(true);
-      const newTimestamp = new Date().toISOString();
-      const factoryPayload = {
-        gtkList: MOCK_GTK_LIST,
-        siswaList: MOCK_SISWA_LIST,
-        rombelList: MOCK_ROMBEL_LIST,
-        mapelList: DEFAULT_MAPEL_LIST,
+      const factoryPayload = buildFullSyncPayload({
+        gtkList: reconciled.gtkList,
+        siswaList: reconciled.siswaList,
+        rombelList: reconciled.rombelList,
+        mapelList: reconciled.mapelList,
         journals: INITIAL_JOURNALS,
         activities: ACTIVITIES,
-        schoolInfo,
         isCleared: false,
-        updatedAt: newTimestamp,
-        version: '2.5.0'
-      };
-
-      // Push ke Supabase jika aktif
-      if (getSupabaseConfig().isConfigured) {
-        pushFullStateToSupabase(factoryPayload).catch(e => console.warn("Supabase factory reset failed", e));
-      }
-
-      await fetch('/api/database', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(factoryPayload)
+        updatedAt: new Date().toISOString()
       });
-      lastCloudTimestampRef.current = newTimestamp;
-      const now = new Date();
-      setCloudSyncedAt(`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`);
+      await pushSnapshotToBothClouds(factoryPayload);
     } catch (e) {
       console.warn("Reset factory cloud sync failed", e);
     } finally {
@@ -993,26 +1026,8 @@ export const App: React.FC = () => {
 
   const handleExportDatabaseJson = () => {
     const fullBackup = {
-      schoolInfo,
-      gtkList,
-      siswaList,
-      rombelList,
-      mapelList,
-      journals,
-      activities,
-      transaksiList,
-      paymentOverrides,
-      honorSettings,
-      honorOverrides,
-      jurnalKasList,
-      jurnalKerjaBendahara,
-      simulasiJtmDrafts,
-      humasTamuList,
-      humasKemitraanList,
-      humasPublikasiList,
-      humasJurnalList,
-      exportedAt: new Date().toISOString(),
-      version: '2.5.0'
+      ...buildFullSyncPayload(),
+      exportedAt: new Date().toISOString()
     };
     const blob = new Blob([JSON.stringify(fullBackup, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -1027,15 +1042,23 @@ export const App: React.FC = () => {
 
   const handleImportDatabaseJson = (data: any) => {
     if (data) {
-      if (Array.isArray(data.gtkList)) setGtkList(data.gtkList);
-      if (Array.isArray(data.siswaList)) setSiswaList(data.siswaList);
-      if (Array.isArray(data.rombelList)) setRombelList(data.rombelList);
-      if (Array.isArray(data.mapelList)) setMapelList(data.mapelList);
+      const reconciled = reconcileAllMasterData({
+        gtkList: Array.isArray(data.gtkList) ? data.gtkList : gtkList,
+        siswaList: Array.isArray(data.siswaList) ? data.siswaList : siswaList,
+        rombelList: Array.isArray(data.rombelList) ? data.rombelList : rombelList,
+        mapelList: Array.isArray(data.mapelList) ? data.mapelList : mapelList,
+        schoolInfo: data.schoolInfo || schoolInfo,
+        honorSettings: data.honorSettings ? { ...DEFAULT_HONOR_TARIF, ...data.honorSettings } : honorSettings
+      });
+      setGtkList(reconciled.gtkList);
+      setSiswaList(reconciled.siswaList);
+      setRombelList(reconciled.rombelList);
+      setMapelList(reconciled.mapelList);
       if (Array.isArray(data.journals)) setJournals(data.journals);
       if (Array.isArray(data.activities)) setActivities(data.activities);
       if (Array.isArray(data.transaksiList)) setTransaksiList(data.transaksiList);
       if (data.paymentOverrides) setPaymentOverrides(data.paymentOverrides);
-      if (data.honorSettings) setHonorSettings({ ...DEFAULT_HONOR_TARIF, ...data.honorSettings });
+      setHonorSettings(reconciled.honorSettings);
       if (data.honorOverrides) setHonorOverrides(data.honorOverrides);
       if (Array.isArray(data.jurnalKasList)) setJurnalKasList(data.jurnalKasList);
       if (Array.isArray(data.jurnalKerjaBendahara)) setJurnalKerjaBendahara(data.jurnalKerjaBendahara);
@@ -1044,8 +1067,8 @@ export const App: React.FC = () => {
       if (Array.isArray(data.humasKemitraanList)) setHumasKemitraanList(data.humasKemitraanList);
       if (Array.isArray(data.humasPublikasiList)) setHumasPublikasiList(data.humasPublikasiList);
       if (Array.isArray(data.humasJurnalList)) setHumasJurnalList(data.humasJurnalList);
-      if (data.schoolInfo) handleUpdateSchoolInfo(data.schoolInfo);
-      showToast("Database berhasil dipulihkan dari file cadangan JSON!");
+      handleUpdateSchoolInfo(reconciled.schoolInfo);
+      showToast("Database berhasil dipulihkan & disinkronkan dari file cadangan JSON!");
     }
   };
 
@@ -1057,41 +1080,10 @@ export const App: React.FC = () => {
       return;
     }
     try {
-      setIsCloudSyncing(true);
-      const payload = {
-        gtkList,
-        siswaList,
-        rombelList,
-        mapelList,
-        journals,
-        activities,
-        transaksiList,
-        paymentOverrides,
-        honorSettings,
-        honorOverrides,
-        jurnalKasList,
-        jurnalKerjaBendahara,
-        simulasiJtmDrafts,
-        humasTamuList,
-        humasKemitraanList,
-        humasPublikasiList,
-        humasJurnalList,
-        schoolInfo,
-        isCleared: false,
-        updatedAt: new Date().toISOString(),
-        version: '2.5.0'
-      };
-      const res = await pushFullStateToSupabase(payload);
-      if (res.success) {
-        setSyncEngine('supabase');
-        showToast("Migrasi ke Supabase Berhasil! Seluruh data telah tersimpan di Supabase PostgreSQL.");
-      } else {
-        showToast(`Migrasi Gagal: ${res.error || 'Terjadi kesalahan'}`);
-      }
+      await syncAllData(true);
+      showToast("Migrasi & Sinkronisasi ke Supabase + Cloudflare KV Berhasil!");
     } catch (e: any) {
       showToast(`Migrasi Gagal: ${e.message}`);
-    } finally {
-      setIsCloudSyncing(false);
     }
   };
 
@@ -1468,7 +1460,7 @@ export const App: React.FC = () => {
           isCloudSyncing={isCloudSyncing}
           cloudSyncedAt={cloudSyncedAt}
           syncEngine={syncEngine}
-          onManualSync={() => syncFromCloud(true)}
+          onManualSync={() => syncAllData(false)}
         />
 
         {/* Page Main */}
@@ -1732,7 +1724,11 @@ export const App: React.FC = () => {
             {currentPath === 'ringkasan-sekolah' && (
               <>
                 {/* Alert & Countdown Banner */}
-                <CountdownBanner onCheckResidu={() => setResiduModalOpen(true)} />
+                <CountdownBanner
+                  onCheckResidu={() => setResiduModalOpen(true)}
+                  residuCount={liveResiduItems.length}
+                  validPct={liveValidPct}
+                />
 
                 {/* 8 Core Metric Cards Grid */}
                 <MetricCardsGrid
@@ -1804,6 +1800,8 @@ export const App: React.FC = () => {
                 onShowToast={showToast}
                 onNavigateToJurnal={() => setCurrentPath('input-dan-riwayat-jurnal')}
                 onNavigateToAiSimulator={() => setCurrentPath('simulasi-ai-jtm')}
+                onSyncAllData={() => syncAllData(false)}
+                isCloudSyncing={isCloudSyncing}
                 gtkList={gtkList}
                 setGtkList={setGtkList}
                 siswaList={siswaList}
@@ -1863,6 +1861,14 @@ export const App: React.FC = () => {
                 schoolInfo={schoolInfo}
                 onShowToast={showToast}
                 onNavigateToJurnal={() => setCurrentPath('input-dan-riwayat-jurnal')}
+                gtkCount={gtkList.length}
+                siswaCount={siswaList.length}
+                rombelCount={rombelList.length}
+                mapelCount={mapelList.length}
+                residuCount={liveResiduItems.length}
+                syncEngine={syncEngine}
+                cloudSyncedAt={cloudSyncedAt}
+                onSyncAllData={() => syncAllData(false)}
               />
             )}
 
@@ -2094,8 +2100,16 @@ export const App: React.FC = () => {
         <SyncModal
           isOpen={syncModalOpen}
           onClose={() => setSyncModalOpen(false)}
+          onRunSyncAll={() => syncAllData(true)}
+          gtkCount={gtkList.length}
+          siswaCount={siswaList.length}
+          rombelCount={rombelList.length}
+          mapelCount={mapelList.length}
+          journalCount={journals.length}
+          syncEngine={syncEngine}
+          cloudSyncedAt={cloudSyncedAt}
           onComplete={() => {
-            showToast("Sinkronisasi Dapodik berhasil diperbarui!");
+            showToast("Sinkronisasi menyeluruh lintas modul & server awan berhasil diperbarui!");
           }}
         />
       )}
@@ -2104,6 +2118,11 @@ export const App: React.FC = () => {
         <ResiduModal
           isOpen={residuModalOpen}
           onClose={() => setResiduModalOpen(false)}
+          siswaList={siswaList}
+          gtkList={gtkList}
+          onFixIssue={(kategori) => {
+            setCurrentPath(kategori === 'GTK' ? 'data-gtk' : 'data-peserta-didik');
+          }}
         />
       )}
 

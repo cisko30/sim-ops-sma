@@ -10,6 +10,7 @@ import { RombelSiswaModal } from './master/RombelSiswaModal';
 import { RombelJadwalModal } from './master/RombelJadwalModal';
 import { MapelFormModal } from './master/MapelFormModal';
 import { MapelJpAdjustModal } from './master/MapelJpAdjustModal';
+import { reconcileSiswaAndRombel } from '../../utils/dataSyncEngine';
 
 export interface MasterDataViewProps {
   subType: 'data-gtk' | 'data-peserta-didik' | 'data-rombel' | 'mata-pelajaran-dan-kurikulum';
@@ -17,6 +18,8 @@ export interface MasterDataViewProps {
   onShowToast: (msg: string) => void;
   onNavigateToJurnal?: () => void;
   onNavigateToAiSimulator?: () => void;
+  onSyncAllData?: () => Promise<void> | void;
+  isCloudSyncing?: boolean;
   gtkList?: GTKItem[];
   setGtkList?: React.Dispatch<React.SetStateAction<GTKItem[]>>;
   siswaList?: SiswaItem[];
@@ -31,6 +34,8 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
   subType,
   onShowToast,
   onNavigateToAiSimulator,
+  onSyncAllData,
+  isCloudSyncing = false,
   gtkList: propGtkList,
   setGtkList: propSetGtkList,
   siswaList: propSiswaList,
@@ -140,6 +145,20 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
     localStorage.setItem('sim_ops_master_mapel', JSON.stringify(mapelList));
   }, [mapelList]);
 
+  const renderSyncAllButton = (tooltip: string) =>
+    onSyncAllData ? (
+      <button
+        type="button"
+        onClick={() => onSyncAllData()}
+        disabled={isCloudSyncing}
+        className="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center gap-1.5 border border-emerald-200 dark:border-emerald-800/60 transition-colors disabled:opacity-60"
+        title={tooltip}
+      >
+        <span className={`material-symbols-outlined text-base ${isCloudSyncing ? 'animate-spin' : ''}`}>sync</span>
+        <span>{isCloudSyncing ? 'Menyinkronkan...' : 'Sinkronkan Semua Data'}</span>
+      </button>
+    ) : null;
+
   // Export to CSV helper
   const exportToCSV = (headers: string[], rows: (string | number)[][], filename: string) => {
     const csvContent = "\uFEFF" + [
@@ -157,16 +176,32 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
     document.body.removeChild(link);
   };
 
+  // Rekonsiliasi Siswa <-> Rombel agar populasi & wali kelas selalu serasi
+  const applyReconciledSiswaRombel = (nextSiswa: SiswaItem[], nextRombel: RombelItem[]) => {
+    const reconciled = reconcileSiswaAndRombel(nextSiswa, nextRombel);
+    setSiswaList(reconciled.siswaList);
+    setRombelList(reconciled.rombelList);
+  };
+
   // GTK Handlers
   const handleSaveGtk = (newGtk: GTKItem) => {
+    const tm = Number(newGtk.jtmTatapMuka) || 0;
+    const tt = Number(newGtk.jtmTugasTambahan) || 0;
+    const normalizedGtk: GTKItem = {
+      ...newGtk,
+      jtmTatapMuka: tm,
+      jtmTugasTambahan: tt,
+      totalJtm: tm + tt,
+      statusInfoGtk: newGtk.jenisPtk === 'Tenaga Kependidikan' || tm + tt >= 24 ? 'Valid' : 'Belum Valid'
+    };
     setGtkList(prev => {
-      const exists = prev.some(g => g.id === newGtk.id);
+      const exists = prev.some(g => g.id === normalizedGtk.id);
       if (exists) {
-        return prev.map(g => g.id === newGtk.id ? newGtk : g);
+        return prev.map(g => g.id === normalizedGtk.id ? normalizedGtk : g);
       }
-      return [newGtk, ...prev];
+      return [normalizedGtk, ...prev];
     });
-    onShowToast(`Data GTK "${newGtk.nama}" berhasil disimpan!`);
+    onShowToast(`Data GTK "${normalizedGtk.nama}" berhasil disimpan & diselaraskan!`);
   };
 
   const handleDeleteGtk = (id: string) => {
@@ -175,12 +210,23 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
   };
 
   const handleImportGtk = (items: GTKItem[], replace: boolean) => {
+    const normalized = items.map(g => {
+      const tm = Number(g.jtmTatapMuka) || 0;
+      const tt = Number(g.jtmTugasTambahan) || 0;
+      return {
+        ...g,
+        jtmTatapMuka: tm,
+        jtmTugasTambahan: tt,
+        totalJtm: tm + tt,
+        statusInfoGtk: (g.jenisPtk === 'Tenaga Kependidikan' || tm + tt >= 24 ? 'Valid' : 'Belum Valid') as GTKItem['statusInfoGtk']
+      };
+    });
     if (replace) {
-      setGtkList(items);
-      onShowToast(`Berhasil mengganti data master dengan ${items.length} GTK baru.`);
+      setGtkList(normalized);
+      onShowToast(`Berhasil mengganti data master dengan ${normalized.length} GTK baru.`);
     } else {
-      setGtkList(prev => [...items, ...prev]);
-      onShowToast(`Berhasil menambahkan ${items.length} GTK ke data master.`);
+      setGtkList(prev => [...normalized, ...prev]);
+      onShowToast(`Berhasil menambahkan ${normalized.length} GTK ke data master.`);
     }
   };
 
@@ -203,39 +249,38 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
     onShowToast(`Berhasil mengekspor ${gtkList.length} data GTK ke file CSV Excel!`);
   };
 
-  // Siswa Handlers
+  // Siswa Handlers (otomatis memperbarui jumlah siswa L/P/Total & Wali Kelas di Master Rombel)
   const handleSaveSiswa = (newSiswa: SiswaItem) => {
-    setSiswaList(prev => {
-      const exists = prev.some(s => s.id === newSiswa.id);
-      if (exists) {
-        return prev.map(s => s.id === newSiswa.id ? newSiswa : s);
-      }
-      return [newSiswa, ...prev];
-    });
-    onShowToast(`Data siswa "${newSiswa.nama}" berhasil disimpan!`);
+    const exists = siswaList.some(s => s.id === newSiswa.id);
+    const nextSiswa = exists
+      ? siswaList.map(s => s.id === newSiswa.id ? newSiswa : s)
+      : [newSiswa, ...siswaList];
+    applyReconciledSiswaRombel(nextSiswa, rombelList);
+    onShowToast(`Data siswa "${newSiswa.nama}" berhasil disimpan & disinkronkan ke Rombel!`);
   };
 
   const handleDeleteSiswa = (id: string) => {
-    setSiswaList(prev => prev.filter(s => s.id !== id));
-    onShowToast('Data siswa berhasil dihapus.');
+    const nextSiswa = siswaList.filter(s => s.id !== id);
+    applyReconciledSiswaRombel(nextSiswa, rombelList);
+    onShowToast('Data siswa dihapus & populasi Rombel diperbarui.');
   };
 
   const handleDeleteAllSiswa = () => {
     const count = siswaList.length;
-    setSiswaList([]);
+    applyReconciledSiswaRombel([], rombelList);
     localStorage.setItem('sim_ops_master_siswa', '[]');
     setIsDeleteAllSiswaModalOpen(false);
-    onShowToast(`Seluruh ${count} data peserta didik berhasil dihapus!`);
+    onShowToast(`Seluruh ${count} data peserta didik dihapus & populasi Rombel dinolkan!`);
   };
 
   const handleImportSiswa = (items: SiswaItem[], replace: boolean) => {
-    if (replace) {
-      setSiswaList(items);
-      onShowToast(`Berhasil mengganti data master dengan ${items.length} siswa baru.`);
-    } else {
-      setSiswaList(prev => [...items, ...prev]);
-      onShowToast(`Berhasil menambahkan ${items.length} siswa ke data master.`);
-    }
+    const nextSiswa = replace ? items : [...items, ...siswaList];
+    applyReconciledSiswaRombel(nextSiswa, rombelList);
+    onShowToast(
+      replace
+        ? `Berhasil mengganti data master dengan ${items.length} siswa baru & menyelaraskan Rombel.`
+        : `Berhasil menambahkan ${items.length} siswa & menyelaraskan populasi Rombel.`
+    );
   };
 
   const handleExportSiswa = () => {
@@ -255,20 +300,19 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
     onShowToast(`Berhasil mengekspor ${siswaList.length} data Siswa ke file CSV Excel!`);
   };
 
-  // Rombel Handlers
+  // Rombel Handlers (otomatis menyelaraskan Wali Kelas ke data Siswa & menghitung populasi)
   const handleSaveRombel = (newRombel: RombelItem) => {
-    setRombelList(prev => {
-      const exists = prev.some(r => r.id === newRombel.id);
-      if (exists) {
-        return prev.map(r => r.id === newRombel.id ? newRombel : r);
-      }
-      return [newRombel, ...prev];
-    });
-    onShowToast(`Rombel "${newRombel.namaRombel}" berhasil disimpan!`);
+    const exists = rombelList.some(r => r.id === newRombel.id);
+    const nextRombel = exists
+      ? rombelList.map(r => r.id === newRombel.id ? newRombel : r)
+      : [newRombel, ...rombelList];
+    applyReconciledSiswaRombel(siswaList, nextRombel);
+    onShowToast(`Rombel "${newRombel.namaRombel}" berhasil disimpan & disinkronkan!`);
   };
 
   const handleDeleteRombel = (id: string) => {
-    setRombelList(prev => prev.filter(r => r.id !== id));
+    const nextRombel = rombelList.filter(r => r.id !== id);
+    applyReconciledSiswaRombel(siswaList, nextRombel);
     onShowToast('Rombongan belajar berhasil dihapus.');
   };
 
@@ -496,6 +540,8 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                   <span>Simulasi AI Sertifikasi</span>
                 </button>
               )}
+
+              {renderSyncAllButton('Sinkronkan GTK, Siswa, Rombel, Mapel, dan Cloud Database sekarang')}
 
               <button
                 type="button"
@@ -732,6 +778,8 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                   PIP SimPel
                 </button>
               </div>
+
+              {renderSyncAllButton('Sinkronkan Siswa, Rombel, Wali Kelas, Keuangan & Cloud Database sekarang')}
 
               <button
                 type="button"
@@ -1014,6 +1062,8 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                 </button>
               </div>
 
+              {renderSyncAllButton('Sinkronkan jumlah siswa Rombel & Wali Kelas dengan seluruh modul')}
+
               <button
                 type="button"
                 onClick={handleExportRombel}
@@ -1219,6 +1269,8 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                   Mulok &amp; P5
                 </button>
               </div>
+
+              {renderSyncAllButton('Tautkan pengampu Mapel dengan GTK & sinkronkan ke Cloud Database')}
 
               <button
                 type="button"

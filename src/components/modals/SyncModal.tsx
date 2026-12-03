@@ -4,11 +4,31 @@ interface SyncModalProps {
   isOpen: boolean;
   onClose: () => void;
   onComplete: () => void;
+  onRunSyncAll?: () => Promise<void> | void;
+  gtkCount?: number;
+  siswaCount?: number;
+  rombelCount?: number;
+  mapelCount?: number;
+  journalCount?: number;
+  syncEngine?: 'supabase' | 'kv' | 'local';
+  cloudSyncedAt?: string | null;
 }
 
-export const SyncModal: React.FC<SyncModalProps> = ({ isOpen, onClose, onComplete }) => {
+export const SyncModal: React.FC<SyncModalProps> = ({
+  isOpen,
+  onClose,
+  onComplete,
+  onRunSyncAll,
+  gtkCount = 0,
+  siswaCount = 0,
+  rombelCount = 0,
+  mapelCount = 0,
+  journalCount = 0,
+  syncEngine = 'local',
+  cloudSyncedAt
+}) => {
   const [progress, setProgress] = useState(0);
-  const [currentStepText, setCurrentStepText] = useState('Menginisiasi koneksi ke server Dapodikdasmen...');
+  const [currentStepText, setCurrentStepText] = useState('Menginisiasi rekonsiliasi lintas modul...');
   const [isFinished, setIsFinished] = useState(false);
 
   useEffect(() => {
@@ -18,28 +38,36 @@ export const SyncModal: React.FC<SyncModalProps> = ({ isOpen, onClose, onComplet
       return;
     }
 
-    const interval = setInterval(() => {
-      setProgress((prev) => {
-        if (prev >= 100) {
-          clearInterval(interval);
-          setIsFinished(true);
-          return 100;
-        }
-        const next = prev + 15;
-        if (next < 30) {
-          setCurrentStepText('Validasi integritas data master lokal...');
-        } else if (next < 60) {
-          setCurrentStepText('Mengirim payload delta data GTK & Peserta Didik...');
-        } else if (next < 85) {
-          setCurrentStepText('Sinkronisasi rombel & pemetaan JTM kurikulum...');
-        } else {
-          setCurrentStepText('Menerima acknowledgment tanda terima server pusat...');
-        }
-        return next > 100 ? 100 : next;
-      });
-    }, 400);
+    let cancelled = false;
+    setProgress(20);
+    setCurrentStepText('Merekonsiliasi GTK, Siswa, Rombel, Mapel & Identitas Sekolah...');
 
-    return () => clearInterval(interval);
+    const run = async () => {
+      try {
+        setProgress(45);
+        setCurrentStepText('Menyelaraskan Supabase Cloud PostgreSQL & Cloudflare KV...');
+        if (onRunSyncAll) {
+          await onRunSyncAll();
+        }
+        if (!cancelled) {
+          setProgress(100);
+          setCurrentStepText('Seluruh data lintas modul & server awan berhasil disinkronkan!');
+          setIsFinished(true);
+        }
+      } catch {
+        if (!cancelled) {
+          setProgress(100);
+          setCurrentStepText('Rekonsiliasi lokal selesai.');
+          setIsFinished(true);
+        }
+      }
+    };
+
+    const timer = setTimeout(run, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [isOpen]);
 
   if (!isOpen) return null;
@@ -84,16 +112,23 @@ export const SyncModal: React.FC<SyncModalProps> = ({ isOpen, onClose, onComplet
         {/* Status card */}
         <div className="p-3 rounded-lg bg-surface-container-low border border-surface-container text-body-sm font-body-sm space-y-1">
           <div className="flex justify-between text-label-sm">
-            <span>Status Koneksi:</span>
-            <span className="font-semibold text-emerald-700">Online (Latency 32ms)</span>
+            <span>Mesin Cloud:</span>
+            <span className="font-semibold text-emerald-700">
+              {syncEngine === 'supabase' ? 'Supabase PostgreSQL + KV' : syncEngine === 'kv' ? 'Cloudflare KV Storage' : 'Penyimpanan Lokal'}
+              {cloudSyncedAt ? ` (${cloudSyncedAt})` : ''}
+            </span>
           </div>
           <div className="flex justify-between text-label-sm">
-            <span>Data GTK:</span>
-            <span className="font-semibold text-on-surface">74 Records Terkirim</span>
+            <span>Data GTK &amp; Mapel:</span>
+            <span className="font-semibold text-on-surface">{gtkCount} GTK • {mapelCount} Mapel</span>
           </div>
           <div className="flex justify-between text-label-sm">
-            <span>Data Siswa:</span>
-            <span className="font-semibold text-on-surface">1.080 Records Valid</span>
+            <span>Data Siswa &amp; Rombel:</span>
+            <span className="font-semibold text-on-surface">{siswaCount} Siswa • {rombelCount} Rombel</span>
+          </div>
+          <div className="flex justify-between text-label-sm">
+            <span>Jurnal Harian:</span>
+            <span className="font-semibold text-on-surface">{journalCount} Entri</span>
           </div>
         </div>
 

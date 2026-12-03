@@ -2,9 +2,15 @@ import React, { useState, useEffect } from 'react';
 
 interface CountdownBannerProps {
   onCheckResidu: () => void;
+  residuCount?: number;
+  validPct?: number;
 }
 
-export const CountdownBanner: React.FC<CountdownBannerProps> = ({ onCheckResidu }) => {
+export const CountdownBanner: React.FC<CountdownBannerProps> = ({
+  onCheckResidu,
+  residuCount = 0,
+  validPct = 100
+}) => {
   // Live seconds ticker for authentic modern feel
   const [seconds, setSeconds] = useState(42);
 
@@ -74,12 +80,12 @@ export const CountdownBanner: React.FC<CountdownBannerProps> = ({ onCheckResidu 
           <div className="flex-1 bg-black/25 backdrop-blur-md p-3.5 rounded-xl border border-white/10">
             <div className="flex justify-between items-center text-xs mb-1.5">
               <span className="text-emerald-100/80 font-medium">Kelengkapan Validasi Data</span>
-              <span className="text-emerald-300 font-black text-sm">88% Valid</span>
+              <span className="text-emerald-300 font-black text-sm">{validPct}% Valid</span>
             </div>
             <div className="w-full h-2 rounded-full bg-white/15 overflow-hidden">
               <div
                 className="h-full bg-gradient-to-r from-emerald-400 to-teal-300 rounded-full transition-all duration-500 shadow-sm shadow-emerald-400/50"
-                style={{ width: '88%' }}
+                style={{ width: `${Math.max(0, Math.min(100, validPct))}%` }}
               />
             </div>
           </div>
@@ -89,10 +95,10 @@ export const CountdownBanner: React.FC<CountdownBannerProps> = ({ onCheckResidu 
             className="shrink-0 flex items-center justify-center gap-2 h-12 px-5 rounded-xl bg-white text-emerald-950 font-bold text-xs shadow-md hover:bg-emerald-50 active:scale-95 transition-all group"
             type="button"
           >
-            <span className="material-symbols-outlined text-rose-600 text-lg group-hover:animate-pulse">
-              error
+            <span className={`material-symbols-outlined text-lg ${residuCount > 0 ? 'text-rose-600 group-hover:animate-pulse' : 'text-emerald-600'}`}>
+              {residuCount > 0 ? 'error' : 'verified'}
             </span>
-            <span>Cek 12 Residu Data</span>
+            <span>{residuCount > 0 ? `Cek ${residuCount} Residu Data` : '0 Residu • Valid'}</span>
           </button>
         </div>
       </div>

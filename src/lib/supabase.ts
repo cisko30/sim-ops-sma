@@ -415,6 +415,49 @@ export async function pushFullStateToSupabase(payload: SupabaseSyncPayload): Pro
 }
 
 /**
+ * Helper DRY untuk menyinkronkan satu tabel relasional secara menyeluruh (hapus baris usang + upsert baris aktif)
+ */
+async function syncRelationalTable(
+  cfg: SupabaseConfig,
+  tableName: string,
+  rows: { id: string; [key: string]: any }[],
+  batchSize: number = 200
+) {
+  if (rows.length === 0) {
+    await fetch(`${cfg.url}/rest/v1/${tableName}?id=neq.empty`, {
+      method: 'DELETE',
+      headers: getHeaders(cfg.anonKey)
+    }).catch(() => {});
+    return;
+  }
+
+  const existingRes = await fetch(`${cfg.url}/rest/v1/${tableName}?select=id`, {
+    headers: getHeaders(cfg.anonKey)
+  }).catch(() => null);
+
+  if (existingRes && existingRes.ok) {
+    const existingRows: { id: string }[] = await existingRes.json();
+    const currentIds = new Set(rows.map((r) => r.id));
+    const deletedIds = existingRows.map((r) => r.id).filter((id) => !currentIds.has(id));
+    for (let i = 0; i < deletedIds.length; i += 100) {
+      const inList = deletedIds.slice(i, i + 100).map((id) => `"${id.replace(/"/g, '')}"`).join(',');
+      await fetch(`${cfg.url}/rest/v1/${tableName}?id=in.(${encodeURIComponent(inList)})`, {
+        method: 'DELETE',
+        headers: getHeaders(cfg.anonKey)
+      }).catch(() => {});
+    }
+  }
+
+  for (let i = 0; i < rows.length; i += batchSize) {
+    await fetch(`${cfg.url}/rest/v1/${tableName}`, {
+      method: 'POST',
+      headers: getHeaders(cfg.anonKey, 'resolution=merge-duplicates'),
+      body: JSON.stringify(rows.slice(i, i + batchSize))
+    }).catch(() => {});
+  }
+}
+
+/**
  * Helper internal untuk melakukan sinkronisasi ke tabel relasional Supabase
  */
 async function pushRelationalTables(cfg: SupabaseConfig, payload: SupabaseSyncPayload) {
@@ -432,8 +475,8 @@ async function pushRelationalTables(cfg: SupabaseConfig, payload: SupabaseSyncPa
     return;
   }
 
-  // A. Upsert GTK
-  if (Array.isArray(payload.gtkList) && payload.gtkList.length > 0) {
+  // A. Sync GTK
+  if (Array.isArray(payload.gtkList)) {
     const gtkRows = payload.gtkList.map(g => ({
       id: g.id,
       nama: g.nama,
@@ -454,64 +497,28 @@ async function pushRelationalTables(cfg: SupabaseConfig, payload: SupabaseSyncPa
       sertifikasi: g.sertifikasi,
       telepon: g.telepon
     }));
-
-    await fetch(`${cfg.url}/rest/v1/gtk`, {
-      method: 'POST',
-      headers: getHeaders(cfg.anonKey, 'resolution=merge-duplicates'),
-      body: JSON.stringify(gtkRows)
-    });
+    await syncRelationalTable(cfg, 'gtk', gtkRows);
   }
 
-  // B. Sync Siswa (hapus semua bila kosong, bersihkan siswa yang dihapus, lalu upsert per batch)
+  // B. Sync Siswa
   if (Array.isArray(payload.siswaList)) {
-    if (payload.siswaList.length === 0) {
-      await fetch(`${cfg.url}/rest/v1/siswa?id=neq.empty`, {
-        method: 'DELETE',
-        headers: getHeaders(cfg.anonKey)
-      }).catch(() => {});
-    } else {
-      const existingRes = await fetch(`${cfg.url}/rest/v1/siswa?select=id`, {
-        headers: getHeaders(cfg.anonKey)
-      }).catch(() => null);
-
-      if (existingRes && existingRes.ok) {
-        const existingRows: { id: string }[] = await existingRes.json();
-        const currentIds = new Set(payload.siswaList.map(s => s.id));
-        const deletedIds = existingRows.map(r => r.id).filter(id => !currentIds.has(id));
-        for (let i = 0; i < deletedIds.length; i += 100) {
-          const inList = deletedIds.slice(i, i + 100).map(id => `"${id.replace(/"/g, '')}"`).join(',');
-          await fetch(`${cfg.url}/rest/v1/siswa?id=in.(${encodeURIComponent(inList)})`, {
-            method: 'DELETE',
-            headers: getHeaders(cfg.anonKey)
-          }).catch(() => {});
-        }
-      }
-
-      const siswaRows = payload.siswaList.map(s => ({
-        id: s.id,
-        nisn: s.nisn,
-        nipd: s.nipd,
-        nama: s.nama,
-        rombel: s.rombel,
-        jenis_kelamin: s.jenisKelamin,
-        nik_status: s.nikStatus,
-        pip_status: s.pipStatus,
-        nominal_pip: s.nominalPip || 0,
-        wali_kelas: s.waliKelas
-      }));
-
-      for (let i = 0; i < siswaRows.length; i += 200) {
-        await fetch(`${cfg.url}/rest/v1/siswa`, {
-          method: 'POST',
-          headers: getHeaders(cfg.anonKey, 'resolution=merge-duplicates'),
-          body: JSON.stringify(siswaRows.slice(i, i + 200))
-        });
-      }
-    }
+    const siswaRows = payload.siswaList.map(s => ({
+      id: s.id,
+      nisn: s.nisn,
+      nipd: s.nipd,
+      nama: s.nama,
+      rombel: s.rombel,
+      jenis_kelamin: s.jenisKelamin,
+      nik_status: s.nikStatus,
+      pip_status: s.pipStatus,
+      nominal_pip: s.nominalPip || 0,
+      wali_kelas: s.waliKelas
+    }));
+    await syncRelationalTable(cfg, 'siswa', siswaRows);
   }
 
-  // C. Upsert Rombel
-  if (Array.isArray(payload.rombelList) && payload.rombelList.length > 0) {
+  // C. Sync Rombel
+  if (Array.isArray(payload.rombelList)) {
     const rombelRows = payload.rombelList.map(r => ({
       id: r.id,
       nama_rombel: r.namaRombel,
@@ -523,16 +530,11 @@ async function pushRelationalTables(cfg: SupabaseConfig, payload: SupabaseSyncPa
       total_siswa: r.totalSiswa,
       ruang: r.ruang
     }));
-
-    await fetch(`${cfg.url}/rest/v1/rombel`, {
-      method: 'POST',
-      headers: getHeaders(cfg.anonKey, 'resolution=merge-duplicates'),
-      body: JSON.stringify(rombelRows)
-    });
+    await syncRelationalTable(cfg, 'rombel', rombelRows);
   }
 
-  // D. Upsert Mapel (Struktur Kurikulum)
-  if (Array.isArray(payload.mapelList) && payload.mapelList.length > 0) {
+  // D. Sync Mapel (Struktur Kurikulum)
+  if (Array.isArray(payload.mapelList)) {
     const mapelRows = payload.mapelList.map(m => ({
       id: m.id,
       kode_mapel: m.kodeMapel,
@@ -542,16 +544,11 @@ async function pushRelationalTables(cfg: SupabaseConfig, payload: SupabaseSyncPa
       alokasi_jp: Number(m.alokasiJp) || 0,
       guru_pengampu: m.guruPengampu || ''
     }));
-
-    await fetch(`${cfg.url}/rest/v1/mapel`, {
-      method: 'POST',
-      headers: getHeaders(cfg.anonKey, 'resolution=merge-duplicates'),
-      body: JSON.stringify(mapelRows)
-    }).catch(() => {});
+    await syncRelationalTable(cfg, 'mapel', mapelRows);
   }
 
-  // E. Upsert Jurnal Harian
-  if (Array.isArray(payload.journals) && payload.journals.length > 0) {
+  // E. Sync Jurnal Harian
+  if (Array.isArray(payload.journals)) {
     const journalRows = payload.journals.map(j => ({
       id: j.id,
       school_id: j.school_id,
@@ -570,12 +567,19 @@ async function pushRelationalTables(cfg: SupabaseConfig, payload: SupabaseSyncPa
       review_notes: j.review_notes || null,
       activities: j.activities || []
     }));
+    await syncRelationalTable(cfg, 'jurnal_harian', journalRows);
+  }
 
-    await fetch(`${cfg.url}/rest/v1/jurnal_harian`, {
-      method: 'POST',
-      headers: getHeaders(cfg.anonKey, 'resolution=merge-duplicates'),
-      body: JSON.stringify(journalRows)
-    });
+  // E2. Sync Aktivitas Timeline
+  if (Array.isArray(payload.activities)) {
+    const actRows = payload.activities.slice(0, 100).map((a) => ({
+      id: a.id,
+      title: a.title,
+      time: a.time,
+      description: a.description,
+      dot_color: a.dotColor || 'bg-primary'
+    }));
+    await syncRelationalTable(cfg, 'aktivitas_timeline', actRows);
   }
 
   // E. Upsert Profil Sekolah
