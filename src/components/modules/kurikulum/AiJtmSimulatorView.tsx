@@ -3,7 +3,8 @@ import {
   GTKItem,
   MapelItem,
   RombelItem,
-  DAPODIK_TUGAS_TAMBAHAN_LIST
+  DAPODIK_TUGAS_TAMBAHAN_LIST,
+  isValidRombelName
 } from '../../../data/modulesData';
 import { SchoolInfo } from '../../../types';
 import {
@@ -68,7 +69,12 @@ export const AiJtmSimulatorView: React.FC<AiJtmSimulatorViewProps> = ({
   onShowToast,
   onAddActivity
 }) => {
-  const defaultRombelCount = rombelList.length >= 3 ? rombelList.length : 10;
+  const cleanRombelList = useMemo(
+    () => rombelList.filter((r) => isValidRombelName(r.namaRombel)),
+    [rombelList]
+  );
+  const defaultRombelCount = cleanRombelList.length >= 3 ? cleanRombelList.length : 10;
+  const [hasCustomRombelCount, setHasCustomRombelCount] = useState(false);
 
   const [config, setConfig] = useState<SimulationConfig>({
     totalRombelsSchool: defaultRombelCount,
@@ -83,6 +89,12 @@ export const AiJtmSimulatorView: React.FC<AiJtmSimulatorViewProps> = ({
     targetOptimalJp: 24,
     aiPromptDirective: ''
   });
+
+  useEffect(() => {
+    if (!hasCustomRombelCount && cleanRombelList.length >= 3 && config.totalRombelsSchool !== cleanRombelList.length) {
+      setConfig((prev) => ({ ...prev, totalRombelsSchool: cleanRombelList.length }));
+    }
+  }, [cleanRombelList.length, hasCustomRombelCount, config.totalRombelsSchool]);
 
   // Sandbox drafts state (persisted via parent or local state)
   const [hasModifiedDrafts, setHasModifiedDrafts] = useState<boolean>(false);
@@ -145,7 +157,7 @@ export const AiJtmSimulatorView: React.FC<AiJtmSimulatorViewProps> = ({
 
   // Live computed analysis from current sandbox drafts (even before clicking AI run)
   const liveStats = useMemo(() => {
-    const simulatedEval = runAiJtmSimulation(activeDrafts, mapelList, config, rombelList);
+    const simulatedEval = runAiJtmSimulation(activeDrafts, mapelList, config, cleanRombelList);
     // Keep user's manual edits for table display, only borrow mapel & duty metrics
     const certified = activeDrafts.filter((d) => d.sertifikasi === 'Sudah Sertifikasi');
     let validCertified = 0;
@@ -186,7 +198,7 @@ export const AiJtmSimulatorView: React.FC<AiJtmSimulatorViewProps> = ({
         }
       ]
     };
-  }, [activeDrafts, mapelList, config, rombelList]);
+  }, [activeDrafts, mapelList, config, cleanRombelList]);
 
   // Run Full AI Optimization across sandbox
   const handleRunAiSimulation = (overridePrompt?: string) => {
@@ -201,7 +213,7 @@ export const AiJtmSimulatorView: React.FC<AiJtmSimulatorViewProps> = ({
       return;
     }
 
-    const result = runAiJtmSimulation(activeDrafts, mapelList, activeConfig, rombelList);
+    const result = runAiJtmSimulation(activeDrafts, mapelList, activeConfig, cleanRombelList);
     commitDrafts(result.drafts);
     setLastAiReport({
       appliedDirectives: result.appliedDirectives,
@@ -377,7 +389,7 @@ export const AiJtmSimulatorView: React.FC<AiJtmSimulatorViewProps> = ({
     }
     setIsGeminiLoading(true);
     try {
-      const evalSnapshot = runAiJtmSimulation(activeDrafts, mapelList, config, rombelList);
+      const evalSnapshot = runAiJtmSimulation(activeDrafts, mapelList, config, cleanRombelList);
       const insight = await fetchOptionalGeminiInsight(geminiApiKey, evalSnapshot, config);
       setGeminiNarrative(insight);
       onShowToast('Analisis mendalam Gemini AI berhasil dibuat!');
@@ -675,12 +687,13 @@ export const AiJtmSimulatorView: React.FC<AiJtmSimulatorViewProps> = ({
                     min={3}
                     max={45}
                     value={config.totalRombelsSchool}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      setHasCustomRombelCount(true);
                       setConfig({
                         ...config,
                         totalRombelsSchool: Math.max(3, Math.min(45, Number(e.target.value) || 10))
-                      })
-                    }
+                      });
+                    }}
                     className="w-full px-2.5 py-2 rounded-xl bg-slate-950/60 border border-indigo-400/30 text-xs font-bold text-center text-white"
                   />
                 </div>
@@ -744,7 +757,10 @@ export const AiJtmSimulatorView: React.FC<AiJtmSimulatorViewProps> = ({
               ))}
               <button
                 type="button"
-                onClick={() => setConfig({ ...config, totalRombelsSchool: 30 })}
+                onClick={() => {
+                  setHasCustomRombelCount(true);
+                  setConfig({ ...config, totalRombelsSchool: 30 });
+                }}
                 className={`px-2.5 py-1 rounded-lg border text-[10.5px] font-bold cursor-pointer ${
                   config.totalRombelsSchool === 30
                     ? 'bg-emerald-500/30 border-emerald-400 text-emerald-200'

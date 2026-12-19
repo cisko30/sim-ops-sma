@@ -10,6 +10,8 @@ import {
   isFooterRowName,
   isReligionText,
   normalizeStatusKepegawaian,
+  isValidRombelName,
+  isBogusWaliKelas,
   GTKItem,
   SiswaItem,
   RombelItem,
@@ -330,6 +332,44 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
     const nextRombel = rombelList.filter(r => r.id !== id);
     applyReconciledSiswaRombel(siswaList, nextRombel);
     onShowToast('Rombongan belajar berhasil dihapus.');
+  };
+
+  const rombelIssueStats = useMemo(() => {
+    const invalidRombels = rombelList.filter((r) => !isValidRombelName(r.namaRombel));
+    const bogusWaliRombels = rombelList.filter(
+      (r) => isValidRombelName(r.namaRombel) && isBogusWaliKelas(r.waliKelas) && (r.waliKelas || '').trim() !== 'Belum Diatur'
+    );
+    const affectedSiswaCount = siswaList.filter((s) => !isValidRombelName(s.rombel)).length;
+    return {
+      invalidRombels,
+      bogusWaliRombels,
+      affectedSiswaCount,
+      totalIssues: invalidRombels.length + bogusWaliRombels.length
+    };
+  }, [rombelList, siswaList]);
+
+  const handleCleanupInvalidRombels = () => {
+    const { invalidRombels, bogusWaliRombels, affectedSiswaCount } = rombelIssueStats;
+    if (invalidRombels.length === 0 && bogusWaliRombels.length === 0) return;
+    const ok = window.confirm(
+      `Rapikan Data Rombel?\n` +
+      `- Hapus ${invalidRombels.length} rombel tidak valid (${invalidRombels.map((r) => r.namaRombel).join(', ') || '-'}).\n` +
+      `- Bersihkan ${bogusWaliRombels.length} nama Wali Kelas tidak valid (mis. "Agama"/"Islam") menjadi "Belum Diatur".\n\n` +
+      `Data ${siswaList.length} siswa TIDAK akan dihapus.` +
+      (affectedSiswaCount > 0 ? ` Catatan: ${affectedSiswaCount} siswa saat ini masih memiliki kolom rombel bernilai "L"/"P" dari import lama sehingga perlu disesuaikan di menu Data Peserta Didik.` : '')
+    );
+    if (!ok) return;
+
+    const cleanedRombels = rombelList
+      .filter((r) => isValidRombelName(r.namaRombel))
+      .map((r) => ({
+        ...r,
+        waliKelas: isBogusWaliKelas(r.waliKelas) ? 'Belum Diatur' : r.waliKelas
+      }));
+    applyReconciledSiswaRombel(siswaList, cleanedRombels);
+    onShowToast(
+      `Berhasil menghapus ${invalidRombels.length} rombel invalid & merapikan ${bogusWaliRombels.length} wali kelas!`
+    );
   };
 
   const handleExportRombel = () => {
@@ -932,6 +972,39 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
           </div>
 
           {/* Action & Filter Toolbar */}
+          {rombelIssueStats.totalIssues > 0 && (
+            <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-200">
+                <span className="material-symbols-outlined text-xl text-amber-600 dark:text-amber-400 shrink-0 mt-0.5">warning</span>
+                <div className="space-y-0.5">
+                  <div className="font-bold">
+                    Terdeteksi data rombel tidak valid ({rombelIssueStats.invalidRombels.length} rombel L/P
+                    {rombelIssueStats.bogusWaliRombels.length > 0 ? `, ${rombelIssueStats.bogusWaliRombels.length} wali kelas salah kolom` : ''})
+                  </div>
+                  <p className="text-[11px] text-amber-800/90 dark:text-amber-200/80 leading-relaxed">
+                    {rombelIssueStats.invalidRombels.length > 0 && (
+                      <>Rombel invalid: <strong>{rombelIssueStats.invalidRombels.map((r) => r.namaRombel).join(', ')}</strong>. </>
+                    )}
+                    {rombelIssueStats.bogusWaliRombels.length > 0 && (
+                      <>Wali kelas salah kolom: <strong>{rombelIssueStats.bogusWaliRombels.map((r) => `${r.namaRombel} (${r.waliKelas})`).join(', ')}</strong>. </>
+                    )}
+                    {rombelIssueStats.affectedSiswaCount > 0 && (
+                      <>Sebanyak <strong>{rombelIssueStats.affectedSiswaCount} siswa</strong> masih menyimpan nilai <code className="font-mono">L/P</code> di kolom rombel (dari import siswa lama) sehingga populasi rombel riil tampil 0 sampai data siswa diimpor ulang dengan format benar.</>
+                    )}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleCleanupInvalidRombels}
+                className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm shrink-0 whitespace-nowrap cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-base">cleaning_services</span>
+                <span>Bersihkan Rombel Invalid (L/P)</span>
+              </button>
+            </div>
+          )}
+
           <div className="p-4 rounded-2xl bg-surface-container-lowest border border-surface-container shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="flex items-center gap-2 flex-1 max-w-md">
               <div className="relative w-full">
@@ -1215,6 +1288,39 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
           </div>
 
           {/* Action & Filter Toolbar */}
+          {rombelIssueStats.totalIssues > 0 && (
+            <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-200">
+                <span className="material-symbols-outlined text-xl text-amber-600 dark:text-amber-400 shrink-0 mt-0.5">warning</span>
+                <div className="space-y-0.5">
+                  <div className="font-bold">
+                    Terdeteksi data rombel tidak valid ({rombelIssueStats.invalidRombels.length} rombel L/P
+                    {rombelIssueStats.bogusWaliRombels.length > 0 ? `, ${rombelIssueStats.bogusWaliRombels.length} wali kelas salah kolom` : ''})
+                  </div>
+                  <p className="text-[11px] text-amber-800/90 dark:text-amber-200/80 leading-relaxed">
+                    {rombelIssueStats.invalidRombels.length > 0 && (
+                      <>Rombel invalid: <strong>{rombelIssueStats.invalidRombels.map((r) => r.namaRombel).join(', ')}</strong>. </>
+                    )}
+                    {rombelIssueStats.bogusWaliRombels.length > 0 && (
+                      <>Wali kelas salah kolom: <strong>{rombelIssueStats.bogusWaliRombels.map((r) => `${r.namaRombel} (${r.waliKelas})`).join(', ')}</strong>. </>
+                    )}
+                    {rombelIssueStats.affectedSiswaCount > 0 && (
+                      <>Sebanyak <strong>{rombelIssueStats.affectedSiswaCount} siswa</strong> masih menyimpan nilai <code className="font-mono">L/P</code> di kolom rombel (dari import siswa lama) sehingga populasi rombel riil tampil 0 sampai data siswa diimpor ulang dengan format benar.</>
+                    )}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleCleanupInvalidRombels}
+                className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm shrink-0 whitespace-nowrap cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-base">cleaning_services</span>
+                <span>Bersihkan Rombel Invalid (L/P)</span>
+              </button>
+            </div>
+          )}
+
           <div className="p-4 rounded-2xl bg-surface-container-lowest border border-surface-container shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="flex items-center gap-2 flex-1 max-w-md">
               <div className="relative w-full">

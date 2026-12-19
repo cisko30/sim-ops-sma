@@ -4,7 +4,8 @@ import {
   RombelItem,
   DAPODIK_TUGAS_TAMBAHAN_LIST,
   DAFTAR_30_ROMBEL,
-  DapodikTugasTambahan
+  DapodikTugasTambahan,
+  isValidRombelName
 } from '../data/modulesData';
 
 export interface SimulationTeacherDraft {
@@ -176,9 +177,10 @@ export function getAvailableRombelsByFase(
   totalRombelsSchool: number,
   schoolRombels: RombelItem[] = []
 ): string[] {
+  const cleanSchoolRombels = schoolRombels.filter((r) => isValidRombelName(r.namaRombel));
   const poolNames =
-    schoolRombels.length >= totalRombelsSchool && schoolRombels.length > 0
-      ? schoolRombels.slice(0, totalRombelsSchool).map((r) => r.namaRombel)
+    cleanSchoolRombels.length > 0 && cleanSchoolRombels.length >= totalRombelsSchool
+      ? cleanSchoolRombels.slice(0, totalRombelsSchool).map((r) => r.namaRombel)
       : DAFTAR_30_ROMBEL.slice(0, Math.min(30, Math.max(3, totalRombelsSchool)));
 
   if (totalRombelsSchool > poolNames.length) {

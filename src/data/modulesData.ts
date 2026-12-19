@@ -843,3 +843,35 @@ export const normalizeStatusKepegawaian = (raw?: string): GTKItem['statusKepegaw
   if (s.includes('HONOR') || s === 'GTT' || s === 'PTT') return 'Honor Sekolah';
   return null;
 };
+
+export const isValidRombelName = (raw?: string): boolean => {
+  const s = (raw || '').trim();
+  if (!s) return false;
+  if (/^(l|p|jk|l\/p|laki-?laki|perempuan|agama|total|jumlah|rekap|rombel|kelas|nama)$/i.test(s)) return false;
+  if (isReligionText(s)) return false;
+  if (s.length === 1 && !/^\d$/.test(s)) return false;
+  return true;
+};
+
+export const isBogusWaliKelas = (raw?: string): boolean => {
+  const s = (raw || '').trim();
+  if (!s) return true;
+  if (/^(wali\s+kelas|agama|-)$/i.test(s)) return true;
+  return isReligionText(s);
+};
+
+export const sortRombelsNaturally = <T extends { namaRombel: string }>(list: T[]): T[] => {
+  const parse = (name: string) => {
+    const m = name.trim().match(/^(XII|XI|X)[-\s]?(\d+)?/i);
+    if (!m) return { g: 99, n: 99, raw: name };
+    const gs = m[1].toUpperCase();
+    return { g: gs === 'X' ? 1 : gs === 'XI' ? 2 : 3, n: m[2] ? parseInt(m[2], 10) : 0, raw: name };
+  };
+  return [...list].sort((a, b) => {
+    const pa = parse(a.namaRombel);
+    const pb = parse(b.namaRombel);
+    if (pa.g !== pb.g) return pa.g - pb.g;
+    if (pa.n !== pb.n) return pa.n - pb.n;
+    return pa.raw.localeCompare(pb.raw, 'id');
+  });
+};

@@ -2,7 +2,9 @@ import {
   GTKItem,
   SiswaItem,
   RombelItem,
-  MapelItem
+  MapelItem,
+  isValidRombelName,
+  isBogusWaliKelas
 } from '../data/modulesData';
 import { SchoolInfo, ResiduItem } from '../types';
 import { HonorTarifSettings, resolveBendaharaIdentity } from '../types/finance';
@@ -50,18 +52,21 @@ export function reconcileSiswaAndRombel(
     rombelMap.set(r.namaRombel.trim(), { ...r });
   });
 
-  // Pastikan rombel baru dari siswa ditambahkan bila belum ada di Master Rombel
+  // Pastikan rombel baru dari siswa ditambahkan bila belum ada di Master Rombel (tolak token korup seperti L/P/Agama)
   siswaList.forEach((s) => {
     const rbName = (s.rombel || '').trim();
-    if (!rbName) return;
+    if (!isValidRombelName(rbName)) return;
     if (!rombelMap.has(rbName)) {
       changesCount++;
+      const cleanWali = !isBogusWaliKelas(s.waliKelas)
+        ? s.waliKelas.trim()
+        : DEFAULT_WALI_MAP[rbName] || 'Belum Diatur';
       rombelMap.set(rbName, {
         id: `rom-sync-${rbName.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${Date.now().toString().slice(-4)}`,
         namaRombel: rbName,
         tingkat: normalizeRombelGrade(rbName),
         kurikulum: 'Kurikulum Merdeka',
-        waliKelas: (s.waliKelas && s.waliKelas !== 'Wali Kelas' ? s.waliKelas : DEFAULT_WALI_MAP[rbName]) || 'Wali Kelas',
+        waliKelas: cleanWali,
         jumlahSiswaL: 0,
         jumlahSiswaP: 0,
         totalSiswa: 0,
@@ -84,10 +89,9 @@ export function reconcileSiswaAndRombel(
 
   const nextRombelList: RombelItem[] = Array.from(rombelMap.values()).map((r) => {
     const counts = countsByRombel.get(r.namaRombel.trim()) || { l: 0, p: 0, total: 0 };
-    const resolvedWali =
-      r.waliKelas && r.waliKelas.trim() && r.waliKelas !== 'Wali Kelas'
-        ? r.waliKelas.trim()
-        : DEFAULT_WALI_MAP[r.namaRombel.trim()] || r.waliKelas || 'Wali Kelas';
+    const resolvedWali = !isBogusWaliKelas(r.waliKelas)
+      ? r.waliKelas.trim()
+      : DEFAULT_WALI_MAP[r.namaRombel.trim()] || 'Belum Diatur';
 
     if (
       counts.l !== r.jumlahSiswaL ||

@@ -1,11 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   MOCK_GTK_LIST,
   GTKItem,
   RombelItem,
   MapelItem,
   DAPODIK_TUGAS_TAMBAHAN_LIST,
-  DAFTAR_30_ROMBEL
+  isValidRombelName,
+  sortRombelsNaturally
 } from '../../data/modulesData';
 import { SchoolInfo } from '../../types';
 import { SimulationTeacherDraft } from '../../utils/aiJtmSimulator';
@@ -44,25 +45,63 @@ export const KurikulumView: React.FC<KurikulumViewProps> = ({
   // Selected teacher ID (default to Dra. Hj. Ratna Kurniati if kritis, or Ahmad Fauzi)
   const [selectedGuruId, setSelectedGuruId] = useState<string>(() => gtkList[4]?.id || gtkList[0]?.id || 'gtk-1');
 
+  const cleanSchoolRombels = useMemo(
+    () => sortRombelsNaturally(rombelList.filter((r) => isValidRombelName(r.namaRombel))),
+    [rombelList]
+  );
+  const invalidRombelCount = rombelList.length - cleanSchoolRombels.length;
+  const activeRombelNames = useMemo(
+    () => cleanSchoolRombels.map((r) => r.namaRombel.trim()),
+    [cleanSchoolRombels]
+  );
+  const rombelsX = useMemo(
+    () => cleanSchoolRombels.filter((r) => r.tingkat === 'X' || /^X[-\s]/i.test(r.namaRombel)).map((r) => r.namaRombel.trim()),
+    [cleanSchoolRombels]
+  );
+  const rombelsXI = useMemo(
+    () => cleanSchoolRombels.filter((r) => r.tingkat === 'XI' || /^XI[-\s]/i.test(r.namaRombel)).map((r) => r.namaRombel.trim()),
+    [cleanSchoolRombels]
+  );
+  const rombelsXII = useMemo(
+    () => cleanSchoolRombels.filter((r) => r.tingkat === 'XII' || /^XII[-\s]/i.test(r.namaRombel)).map((r) => r.namaRombel.trim()),
+    [cleanSchoolRombels]
+  );
+  const rombelsOther = useMemo(
+    () =>
+      activeRombelNames.filter(
+        (n) => !rombelsX.includes(n) && !rombelsXI.includes(n) && !rombelsXII.includes(n)
+      ),
+    [activeRombelNames, rombelsX, rombelsXI, rombelsXII]
+  );
+
   // Simulation form states matching Dapodik fields
   const [alokasiJp, setAlokasiJp] = useState<number>(2);
-  const [selectedRombels, setSelectedRombels] = useState<string[]>(['X-1', 'X-2', 'X-3', 'X-4', 'X-5', 'XI-1', 'XI-2']);
+  const [selectedRombels, setSelectedRombels] = useState<string[]>(() => activeRombelNames.slice(0, 3));
   const [selectedTugasTambahanId, setSelectedTugasTambahanId] = useState<string>('none');
   const [secondaryDuties, setSecondaryDuties] = useState<{ id: string; nama: string; jam: number }[]>([]);
   const [extraHours, setExtraHours] = useState<number>(0);
   const [showRombelPicker, setShowRombelPicker] = useState<boolean>(false);
 
-  // Synchronize initial simulation state when selected teacher changes
+  // Synchronize initial simulation state when selected teacher or master rombel changes
   useEffect(() => {
     const guru = gtkList.find((g) => g.id === selectedGuruId);
     if (guru) {
       setAlokasiJp(guru.jpPerRombel || 2);
-      setSelectedRombels(guru.rombelList && guru.rombelList.length > 0 ? [...guru.rombelList] : ['X-1', 'X-2', 'X-3']);
+      const validGuruRombels = (guru.rombelList || []).filter((r) => isValidRombelName(r));
+      const matched =
+        activeRombelNames.length > 0
+          ? validGuruRombels.filter((r) => activeRombelNames.includes(r))
+          : validGuruRombels;
+      setSelectedRombels(
+        matched.length > 0
+          ? matched
+          : activeRombelNames.slice(0, Math.min(3, activeRombelNames.length))
+      );
       setSelectedTugasTambahanId(guru.tugasTambahanId || 'none');
       setSecondaryDuties([]);
       setExtraHours(0);
     }
-  }, [selectedGuruId, gtkList]);
+  }, [selectedGuruId, gtkList, activeRombelNames]);
 
   const selectedGuru: GTKItem = gtkList.find((g) => g.id === selectedGuruId) || gtkList[0] || {
     id: 'gtk-none',
@@ -109,14 +148,13 @@ export const KurikulumView: React.FC<KurikulumViewProps> = ({
     }
   };
 
-  // Add / remove rombel count conveniently
+  // Add / remove rombel count conveniently (sinkron dengan Master Data Rombel)
   const adjustRombelCount = (delta: number) => {
     if (delta > 0) {
-      // Find first unused rombel
-      const unused = DAFTAR_30_ROMBEL.find((r) => !selectedRombels.includes(r));
+      const unused = activeRombelNames.find((r) => !selectedRombels.includes(r));
       if (unused) {
         setSelectedRombels([...selectedRombels, unused]);
-      } else if (selectedRombels.length < 30) {
+      } else if (activeRombelNames.length === 0 && selectedRombels.length < 30) {
         setSelectedRombels([...selectedRombels, `Rombel-${selectedRombels.length + 1}`]);
       }
     } else if (delta < 0 && selectedRombels.length > 0) {
@@ -143,7 +181,12 @@ export const KurikulumView: React.FC<KurikulumViewProps> = ({
   // Reset to original Dapodik values
   const handleReset = () => {
     setAlokasiJp(selectedGuru.jpPerRombel || 2);
-    setSelectedRombels(selectedGuru.rombelList && selectedGuru.rombelList.length > 0 ? [...selectedGuru.rombelList] : ['X-1', 'X-2', 'X-3']);
+    const validGuruRombels = (selectedGuru.rombelList || []).filter((r) => isValidRombelName(r));
+    setSelectedRombels(
+      validGuruRombels.length > 0
+        ? (activeRombelNames.length > 0 ? validGuruRombels.filter((r) => activeRombelNames.includes(r)) : validGuruRombels)
+        : activeRombelNames.slice(0, Math.min(3, activeRombelNames.length))
+    );
     setSelectedTugasTambahanId(selectedGuru.tugasTambahanId || 'none');
     setSecondaryDuties([]);
     setExtraHours(0);
@@ -289,9 +332,19 @@ export const KurikulumView: React.FC<KurikulumViewProps> = ({
                       1. Isian Rombel &amp; Jam Tatap Muka (Tab Pembelajaran Dapodik)
                     </h4>
                   </div>
-                  <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-primary/10 text-primary font-bold">
-                    Total: {DAFTAR_30_ROMBEL.length} Rombel Sekolah
-                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5 justify-end">
+                    <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-primary/10 text-primary font-bold whitespace-nowrap">
+                      Total: {activeRombelNames.length} Rombel Sekolah
+                    </span>
+                    {invalidRombelCount > 0 && (
+                      <span
+                        className="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 font-semibold whitespace-nowrap"
+                        title="Terdapat rombel tidak valid (seperti L/P dari import siswa) di Data Master Rombel"
+                      >
+                        {invalidRombelCount} invalid (L/P) diabaikan
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -339,7 +392,7 @@ export const KurikulumView: React.FC<KurikulumViewProps> = ({
                       <button
                         type="button"
                         onClick={() => adjustRombelCount(1)}
-                        disabled={selectedRombels.length >= 30}
+                        disabled={activeRombelNames.length > 0 ? selectedRombels.length >= activeRombelNames.length : selectedRombels.length >= 30}
                         className="w-8 h-8 rounded-lg bg-white border border-surface-container flex items-center justify-center font-bold text-primary hover:bg-surface-container-high disabled:opacity-40"
                       >
                         +
@@ -360,7 +413,7 @@ export const KurikulumView: React.FC<KurikulumViewProps> = ({
                   </div>
                 </div>
 
-                {/* Collapsible Detailed 30 Rombel Checklist */}
+                {/* Collapsible Detailed Live Rombel Checklist */}
                 {showRombelPicker && (
                   <div className="p-3.5 rounded-xl bg-surface-container-low border border-primary/20 space-y-3">
                     <div className="flex items-center justify-between">
@@ -370,10 +423,11 @@ export const KurikulumView: React.FC<KurikulumViewProps> = ({
                       <div className="flex items-center gap-2 text-[11px]">
                         <button
                           type="button"
-                          onClick={() => setSelectedRombels([...DAFTAR_30_ROMBEL])}
-                          className="text-primary hover:underline font-semibold"
+                          onClick={() => setSelectedRombels([...activeRombelNames])}
+                          disabled={activeRombelNames.length === 0}
+                          className="text-primary hover:underline font-semibold disabled:opacity-40"
                         >
-                          Pilih Semua (30)
+                          Pilih Semua ({activeRombelNames.length})
                         </button>
                         <span>•</span>
                         <button
@@ -386,74 +440,44 @@ export const KurikulumView: React.FC<KurikulumViewProps> = ({
                       </div>
                     </div>
 
-                    {/* Group by Tingkat */}
-                    <div className="space-y-2">
-                      <div>
-                        <span className="text-[10.5px] font-bold text-on-surface-variant block mb-1">
-                          Kelas X (Fase E) — 10 Rombel:
-                        </span>
-                        <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5">
-                          {DAFTAR_30_ROMBEL.slice(0, 10).map((r) => (
-                            <button
-                              key={r}
-                              type="button"
-                              onClick={() => toggleRombel(r)}
-                              className={`py-1 rounded text-center text-xs font-bold transition-all border ${
-                                selectedRombels.includes(r)
-                                  ? 'bg-primary text-white border-primary shadow-xs'
-                                  : 'bg-white text-on-surface-variant border-surface-container hover:border-primary/40'
-                              }`}
-                            >
-                              {r}
-                            </button>
+                    {activeRombelNames.length === 0 ? (
+                      <p className="text-xs text-amber-700 font-medium">
+                        Belum ada rombel valid di Data Master → Data Rombel. Tambahkan rombel aktif terlebih dahulu agar sinkron.
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {[
+                          { label: `Kelas X (Fase E) — ${rombelsX.length} Rombel:`, items: rombelsX },
+                          { label: `Kelas XI (Fase F) — ${rombelsXI.length} Rombel:`, items: rombelsXI },
+                          { label: `Kelas XII (Fase F) — ${rombelsXII.length} Rombel:`, items: rombelsXII },
+                          { label: `Rombel Lainnya — ${rombelsOther.length} Rombel:`, items: rombelsOther }
+                        ]
+                          .filter((group) => group.items.length > 0)
+                          .map((group) => (
+                            <div key={group.label}>
+                              <span className="text-[10.5px] font-bold text-on-surface-variant block mb-1">
+                                {group.label}
+                              </span>
+                              <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-1.5">
+                                {group.items.map((r) => (
+                                  <button
+                                    key={r}
+                                    type="button"
+                                    onClick={() => toggleRombel(r)}
+                                    className={`py-1 px-1.5 rounded text-center text-xs font-bold transition-all border ${
+                                      selectedRombels.includes(r)
+                                        ? 'bg-primary text-white border-primary shadow-xs'
+                                        : 'bg-white text-on-surface-variant border-surface-container hover:border-primary/40'
+                                    }`}
+                                  >
+                                    {r}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
                           ))}
-                        </div>
                       </div>
-
-                      <div>
-                        <span className="text-[10.5px] font-bold text-on-surface-variant block mb-1">
-                          Kelas XI (Fase F) — 10 Rombel:
-                        </span>
-                        <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5">
-                          {DAFTAR_30_ROMBEL.slice(10, 20).map((r) => (
-                            <button
-                              key={r}
-                              type="button"
-                              onClick={() => toggleRombel(r)}
-                              className={`py-1 rounded text-center text-xs font-bold transition-all border ${
-                                selectedRombels.includes(r)
-                                  ? 'bg-primary text-white border-primary shadow-xs'
-                                  : 'bg-white text-on-surface-variant border-surface-container hover:border-primary/40'
-                              }`}
-                            >
-                              {r}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div>
-                        <span className="text-[10.5px] font-bold text-on-surface-variant block mb-1">
-                          Kelas XII (Fase F) — 10 Rombel:
-                        </span>
-                        <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5">
-                          {DAFTAR_30_ROMBEL.slice(20, 30).map((r) => (
-                            <button
-                              key={r}
-                              type="button"
-                              onClick={() => toggleRombel(r)}
-                              className={`py-1 rounded text-center text-xs font-bold transition-all border ${
-                                selectedRombels.includes(r)
-                                  ? 'bg-primary text-white border-primary shadow-xs'
-                                  : 'bg-white text-on-surface-variant border-surface-container hover:border-primary/40'
-                              }`}
-                            >
-                              {r}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
+                    )}
                   </div>
                 )}
 
@@ -602,7 +626,7 @@ export const KurikulumView: React.FC<KurikulumViewProps> = ({
                     <span className="text-xl font-bold text-primary mt-0.5 block">
                       {selectedRombels.length} <span className="text-xs font-normal text-outline">Kelas</span>
                     </span>
-                    <span className="text-[10px] text-outline">Dari 30 Rombel</span>
+                    <span className="text-[10px] text-outline">Dari {activeRombelNames.length} Rombel</span>
                   </div>
 
                   <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container">
@@ -938,7 +962,9 @@ export const KurikulumView: React.FC<KurikulumViewProps> = ({
           <div className="flex items-center justify-between border-b border-surface-container pb-3">
             <div>
               <h3 className="font-bold text-base text-primary">Matriks Distribusi Mengajar Guru &amp; Rombel</h3>
-              <p className="text-xs text-on-surface-variant mt-0.5">Pemetaan pembagian jam mengajar mingguan SMA NU Kaplongan (30 Rombel)</p>
+              <p className="text-xs text-on-surface-variant mt-0.5">
+                Pemetaan pembagian jam mengajar mingguan SMA NU Kaplongan ({activeRombelNames.length} Rombel aktif)
+              </p>
             </div>
             <button
               type="button"
@@ -957,9 +983,9 @@ export const KurikulumView: React.FC<KurikulumViewProps> = ({
                   <th className="py-2.5 px-3">Nama Guru Pengampu</th>
                   <th className="py-2.5 px-3">Mata Pelajaran</th>
                   <th className="py-2.5 px-2 text-center">JP/Rombel</th>
-                  <th className="py-2.5 px-2 text-center">X-1 s/d X-10</th>
-                  <th className="py-2.5 px-2 text-center">XI-1 s/d XI-10</th>
-                  <th className="py-2.5 px-2 text-center">XII-1 s/d XII-10</th>
+                  <th className="py-2.5 px-2 text-center">Kelas X ({rombelsX.length})</th>
+                  <th className="py-2.5 px-2 text-center">Kelas XI ({rombelsXI.length})</th>
+                  <th className="py-2.5 px-2 text-center">Kelas XII ({rombelsXII.length})</th>
                   <th className="py-2.5 px-2 text-center">Tatap Muka</th>
                   <th className="py-2.5 px-2 text-center">Tugas Tambahan</th>
                   <th className="py-2.5 px-3 text-center">Total JTM</th>
