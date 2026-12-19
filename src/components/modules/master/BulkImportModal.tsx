@@ -1,5 +1,12 @@
 import React, { useState } from 'react';
-import { GTKItem, SiswaItem } from '../../../data/modulesData';
+import {
+  GTKItem,
+  SiswaItem,
+  isDateLikeText,
+  isFooterRowName,
+  isReligionText,
+  normalizeStatusKepegawaian
+} from '../../../data/modulesData';
 
 interface BulkImportModalProps {
   isOpen: boolean;
@@ -130,6 +137,20 @@ Siti Rahmawati\t0089123404\t242510024\tXII-1 (Fase F)\tP\tResidu Dukcapil\tBukan
       wali: findHeaderIdx(h => h.includes('wali kelas') || h === 'wali')
     } : null;
 
+    const gtkColIdxMap = hasHeader ? {
+      no: findHeaderIdx(h => h === 'no' || h === 'no.' || h === 'nomor'),
+      nama: findHeaderIdx(h => h.includes('nama') && !h.includes('ayah') && !h.includes('ibu') && !h.includes('wali') && !h.includes('orang') && !h.includes('sekolah')),
+      nip: findHeaderIdx(h => h.includes('nuptk') || h === 'nip' || h.includes('nip/') || h.includes('nip /') || h.includes('nik')),
+      jk: findHeaderIdx(h => h === 'jk' || h === 'l/p' || h.includes('kelamin') || h.includes('gender')),
+      jenisPtk: findHeaderIdx(h => h.includes('jenis ptk') || h === 'ptk' || h.includes('jabatan')),
+      status: findHeaderIdx(h => h.includes('status kepegawaian') || h === 'status' || h.includes('kepegawaian')),
+      mapel: findHeaderIdx(h => h.includes('mapel') || h.includes('mata pelajaran') || h.includes('bidang studi') || h.includes('pengampu')),
+      jtm: findHeaderIdx(h => h === 'jtm' || h === 'jp' || h === 'jam' || h.includes('jtm') || h.includes('jam mengajar') || h.includes('tatap muka')),
+      tugas: findHeaderIdx(h => h.includes('tugas tambahan')),
+      sertifikasi: findHeaderIdx(h => h.includes('sertifikasi') || h.includes('serdik')),
+      hp: findHeaderIdx(h => h.includes('telepon') || h.includes('telp') || h === 'hp' || h.includes('no hp') || h.includes('no. hp') || h.includes('whatsapp') || h === 'wa')
+    } : null;
+
     const rows: any[] = [];
     const batchTs = Date.now();
 
@@ -138,22 +159,47 @@ Siti Rahmawati\t0089123404\t242510024\tXII-1 (Fase F)\tP\tResidu Dukcapil\tBukan
       if (cols.length < 2) return; // Skip empty / malformed
 
       if (isGtk) {
-        // [Nama, NIP/NUPTK, Jenis PTK, Status Kepegawaian, Mapel, JTM, Tugas Tambahan, Sertifikasi, No HP]
+        const useHeaderMap = Boolean(gtkColIdxMap && gtkColIdxMap.nama !== -1);
         const offset = /^\d{1,4}$/.test(cols[0]) && cols.length >= 3 ? 1 : 0;
-        const nama = cols[offset] || `Guru ${index + 1}`;
-        const nip = cols[offset + 1] || '-';
-        const jenisPtk = cols[offset + 2] || 'Guru Mapel';
-        const statusKepegawaian = (['PNS', 'GTY', 'PPPK', 'Honor Sekolah'].includes(cols[offset + 3]) ? cols[offset + 3] : 'GTY') as any;
-        const mapel = cols[offset + 4] || 'Umum';
-        const jtm = Number(cols[offset + 5]) || 24;
-        const tugasTambahan = cols[offset + 6] || 'Tidak Ada';
-        const sertifikasi = (cols[offset + 7] && cols[offset + 7].toLowerCase().includes('sudah') ? 'Sudah Sertifikasi' : 'Belum') as any;
-        const hp = cols[offset + 8] || '-';
+
+        const rawNama = (useHeaderMap ? cols[gtkColIdxMap!.nama] : cols[offset]) || '';
+        const cleanNama = rawNama.trim();
+        if (!cleanNama || isFooterRowName(cleanNama)) return;
+
+        const rawNip = ((useHeaderMap && gtkColIdxMap!.nip !== -1 ? cols[gtkColIdxMap!.nip] : (!useHeaderMap ? cols[offset + 1] : '')) || '').trim();
+        if (/^\d+\s+orang$/i.test(rawNip)) return;
+
+        const rawJenis = ((useHeaderMap && gtkColIdxMap!.jenisPtk !== -1 ? cols[gtkColIdxMap!.jenisPtk] : (!useHeaderMap ? cols[offset + 2] : '')) || '').trim();
+        const jenisPtk = !rawJenis || /^[LP]$/i.test(rawJenis) ? 'Guru Mapel' : rawJenis;
+
+        const rawStatus = ((useHeaderMap && gtkColIdxMap!.status !== -1 ? cols[gtkColIdxMap!.status] : (!useHeaderMap ? cols[offset + 3] : '')) || '').trim();
+        const rawTugas = ((useHeaderMap && gtkColIdxMap!.tugas !== -1 ? cols[gtkColIdxMap!.tugas] : (!useHeaderMap ? cols[offset + 6] : '')) || '').trim();
+        const statusFromTugas = normalizeStatusKepegawaian(rawTugas);
+        const statusKepegawaian: GTKItem['statusKepegawaian'] =
+          normalizeStatusKepegawaian(rawStatus) || statusFromTugas || 'GTY';
+        const tugasTambahan = !rawTugas || statusFromTugas ? 'Tidak Ada' : rawTugas;
+
+        const rawMapel = ((useHeaderMap && gtkColIdxMap!.mapel !== -1 ? cols[gtkColIdxMap!.mapel] : (!useHeaderMap ? cols[offset + 4] : '')) || '').trim();
+        const mapel = !rawMapel || isDateLikeText(rawMapel) ? 'Belum Diatur' : rawMapel;
+
+        const rawJtmStr = ((useHeaderMap && gtkColIdxMap!.jtm !== -1 ? cols[gtkColIdxMap!.jtm] : (!useHeaderMap ? cols[offset + 5] : '')) || '').trim();
+        const parsedJtm = Number(rawJtmStr);
+        const jtm = rawJtmStr !== '' && Number.isFinite(parsedJtm) && parsedJtm >= 0 && parsedJtm <= 60 ? parsedJtm : 0;
+
+        const rawSert = ((useHeaderMap && gtkColIdxMap!.sertifikasi !== -1 ? cols[gtkColIdxMap!.sertifikasi] : (!useHeaderMap ? cols[offset + 7] : '')) || '').trim();
+        const sertifikasi: GTKItem['sertifikasi'] = rawSert.toLowerCase().includes('sudah') || rawSert.toLowerCase() === 'ya'
+          ? 'Sudah Sertifikasi'
+          : 'Belum';
+
+        const rawHp = ((useHeaderMap && gtkColIdxMap!.hp !== -1 ? cols[gtkColIdxMap!.hp] : (!useHeaderMap ? cols[offset + 8] : '')) || '').trim();
+        const hp = !rawHp || isReligionText(rawHp) ? '-' : rawHp;
+        const jtmTugasTambahan = tugasTambahan !== 'Tidak Ada' ? 2 : 0;
+        const totalJtm = jtm + jtmTugasTambahan;
 
         const item: GTKItem = {
           id: `gtk-import-${batchTs}-${index}`,
-          nama,
-          nipNuptk: nip,
+          nama: cleanNama,
+          nipNuptk: rawNip || '-',
           jenisPtk,
           statusKepegawaian,
           mapelUtama: mapel,
@@ -162,11 +208,11 @@ Siti Rahmawati\t0089123404\t242510024\tXII-1 (Fase F)\tP\tResidu Dukcapil\tBukan
           jumlahRombel: Math.ceil(jtm / 3) || 1,
           rombelList: ['X-1'],
           jtmTatapMuka: jtm,
-          jtmTugasTambahan: tugasTambahan !== 'Tidak Ada' ? 2 : 0,
+          jtmTugasTambahan,
           tugasTambahan,
           tugasTambahanId: 'import',
-          totalJtm: jtm,
-          statusInfoGtk: jtm >= 24 ? 'Valid' : 'Belum Valid',
+          totalJtm,
+          statusInfoGtk: jenisPtk === 'Tenaga Kependidikan' || totalJtm >= 24 ? 'Valid' : 'Belum Valid',
           sertifikasi,
           telepon: hp
         };
@@ -233,6 +279,8 @@ Siti Rahmawati\t0089123404\t242510024\tXII-1 (Fase F)\tP\tResidu Dukcapil\tBukan
           nominal = Number(cols[7]) || (pipStatus !== 'Bukan Penerima' ? 1800000 : 0);
           wali = cols[8] || 'Wali Kelas';
         }
+
+        if (!nama.trim() || isFooterRowName(nama)) return;
 
         const item: SiswaItem = {
           id: `sis-import-${batchTs}-${index}`,

@@ -1,5 +1,20 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { MOCK_GTK_LIST, MOCK_SISWA_LIST, MOCK_ROMBEL_LIST, DEFAULT_MAPEL_LIST, GTKItem, SiswaItem, RombelItem, MapelItem } from '../../data/modulesData';
+import {
+  MOCK_GTK_LIST,
+  MOCK_SISWA_LIST,
+  MOCK_ROMBEL_LIST,
+  DEFAULT_MAPEL_LIST,
+  STANDARD_MAPEL_OPTIONS,
+  buildStandardMapelList,
+  isDateLikeText,
+  isFooterRowName,
+  isReligionText,
+  normalizeStatusKepegawaian,
+  GTKItem,
+  SiswaItem,
+  RombelItem,
+  MapelItem
+} from '../../data/modulesData';
 import { SchoolInfo } from '../../types';
 import { GtkFormModal } from './master/GtkFormModal';
 import { SiswaFormModal } from './master/SiswaFormModal';
@@ -355,6 +370,128 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
     onShowToast('Alokasi beban JP kurikulum berhasil diperbarui!');
   };
 
+  const mapelSelectOptions = useMemo(() => {
+    const seen = new Set<string>();
+    const options: string[] = [];
+    [...mapelList.map((m) => m.namaMapel), ...STANDARD_MAPEL_OPTIONS].forEach((raw) => {
+      const clean = (raw || '').trim();
+      if (!clean) return;
+      const key = clean.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        options.push(clean);
+      }
+    });
+    return options;
+  }, [mapelList]);
+
+  const importedGtkIssueStats = useMemo(() => {
+    let footerRows = 0;
+    let shiftedRows = 0;
+    gtkList.forEach((g) => {
+      if (isFooterRowName(g.nama)) {
+        footerRows++;
+        return;
+      }
+      const hasShifted =
+        /^[LP]$/i.test((g.jenisPtk || '').trim()) ||
+        isDateLikeText(g.mapelUtama) ||
+        (Number(g.jtmTatapMuka) || 0) > 100 ||
+        Boolean(normalizeStatusKepegawaian(g.tugasTambahan)) ||
+        isReligionText(g.telepon);
+      if (hasShifted) shiftedRows++;
+    });
+    return { footerRows, shiftedRows, totalIssues: footerRows + shiftedRows };
+  }, [gtkList]);
+
+  const handleInlineMapelChange = (gtkId: string, nextMapel: string) => {
+    const target = gtkList.find((g) => g.id === gtkId);
+    setGtkList((prev) =>
+      prev.map((g) => (g.id === gtkId ? { ...g, mapelUtama: nextMapel || 'Belum Diatur' } : g))
+    );
+    if (target) {
+      onShowToast(`Mapel "${target.nama}" diperbarui ke ${nextMapel || 'Belum Diatur'}.`);
+    }
+  };
+
+  const handleCleanupImportedGtk = () => {
+    const { footerRows, shiftedRows } = importedGtkIssueStats;
+    if (footerRows === 0 && shiftedRows === 0) return;
+
+    const ok = window.confirm(
+      `Rapikan hasil import GTK?\n` +
+      `- Hapus ${footerRows} baris footer (TOTAL/JUMLAH).\n` +
+      `- Rapikan ${shiftedRows} baris kolom bergeser (L/P → Guru Mapel, tanggal di Mapel → Belum Diatur, status di Tugas Tambahan → Status Kepegawaian, agama di HP → '-', NIP di JTM → 0).\n\n` +
+      `Mata pelajaran guru tidak akan ditebak otomatis — silakan pilih sendiri setelah dirapikan.`
+    );
+    if (!ok) return;
+
+    let invalidNipCount = 0;
+    const cleaned = gtkList
+      .filter((g) => !isFooterRowName(g.nama))
+      .map((g) => {
+        const nextJenis = /^[LP]$/i.test((g.jenisPtk || '').trim()) ? 'Guru Mapel' : g.jenisPtk;
+        const shiftedStatus = normalizeStatusKepegawaian(g.tugasTambahan);
+        const nextStatus = shiftedStatus || g.statusKepegawaian;
+        const nextTugas = shiftedStatus ? 'Tidak Ada' : g.tugasTambahan;
+        const nextTugasId = shiftedStatus ? 'none' : g.tugasTambahanId;
+        const nextJtmTugas = shiftedStatus ? 0 : (Number(g.jtmTugasTambahan) || 0);
+        const nextMapel = isDateLikeText(g.mapelUtama) ? 'Belum Diatur' : g.mapelUtama;
+        const nextTelepon = isReligionText(g.telepon) ? '-' : g.telepon;
+
+        let nextJtmTm = Number(g.jtmTatapMuka) || 0;
+        let nextNip = g.nipNuptk;
+        if (nextJtmTm > 100) {
+          invalidNipCount++;
+          nextJtmTm = 0;
+          if (!nextNip || nextNip === '-') {
+            nextNip = 'Perlu Input Ulang NIP';
+          }
+        }
+        const total = nextJtmTm + nextJtmTugas;
+        return {
+          ...g,
+          nipNuptk: nextNip,
+          jenisPtk: nextJenis,
+          statusKepegawaian: nextStatus,
+          mapelUtama: nextMapel,
+          tugasTambahan: nextTugas,
+          tugasTambahanId: nextTugasId,
+          jtmTatapMuka: nextJtmTm,
+          jtmTugasTambahan: nextJtmTugas,
+          totalJtm: total,
+          telepon: nextTelepon,
+          statusInfoGtk: (nextJenis === 'Tenaga Kependidikan' || total >= 24 ? 'Valid' : 'Belum Valid') as GTKItem['statusInfoGtk']
+        };
+      });
+
+    setGtkList(cleaned);
+    onShowToast(
+      `Berhasil merapikan data GTK: ${footerRows} baris TOTAL dihapus, ${shiftedRows} baris dirapikan` +
+      (invalidNipCount > 0 ? ` (${invalidNipCount} guru perlu cek ulang NIP/NUPTK & JTM).` : '.')
+    );
+  };
+
+  const handleLoadStandardMapel = () => {
+    const standard = buildStandardMapelList();
+    setMapelList((prev) => {
+      if (prev.length === 0) return standard;
+      const existingNames = new Set(prev.map((m) => m.namaMapel.trim().toLowerCase()));
+      const additions = standard.filter((m) => !existingNames.has(m.namaMapel.trim().toLowerCase()));
+      if (additions.length === 0) return prev;
+      return [...prev, ...additions];
+    });
+    const existingNames = new Set(mapelList.map((m) => m.namaMapel.trim().toLowerCase()));
+    const addedCount = mapelList.length === 0
+      ? standard.length
+      : standard.filter((m) => !existingNames.has(m.namaMapel.trim().toLowerCase())).length;
+    if (addedCount === 0) {
+      onShowToast('Seluruh daftar mata pelajaran standar sudah tersedia.');
+    } else {
+      onShowToast(`Berhasil memuat ${addedCount} mata pelajaran standar Kurikulum Merdeka SMA NU Kaplongan.`);
+    }
+  };
+
   const handleExportMapel = () => {
     const headers = ['Kode Mapel', 'Nama Mata Pelajaran', 'Kategori', 'Tingkat / Fase', 'Alokasi JP/Minggu', 'Guru Pengampu'];
     const rows = mapelList.map(m => [
@@ -483,9 +620,9 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
           </div>
 
           {/* Action & Filter Toolbar */}
-          <div className="p-4 rounded-2xl bg-surface-container-lowest border border-surface-container shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <div className="flex items-center gap-2 flex-1 max-w-md">
-              <div className="relative w-full">
+          <div className="p-4 rounded-2xl bg-surface-container-lowest border border-surface-container shadow-xs space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+              <div className="relative flex-1 min-w-[220px]">
                 <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-sm text-outline">
                   search
                 </span>
@@ -497,14 +634,12 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                   className="w-full pl-9 pr-3 py-2 rounded-xl bg-surface-container-low text-xs border border-surface-container focus:outline-none focus:ring-2 focus:ring-primary/20"
                 />
               </div>
-            </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex rounded-xl bg-surface-container-low p-1 text-xs border border-surface-container">
+              <div className="flex rounded-xl bg-surface-container-low p-1 text-xs border border-surface-container shrink-0 self-start sm:self-auto">
                 <button
                   type="button"
                   onClick={() => setFilterStatus('ALL')}
-                  className={`px-3 py-1.5 rounded-lg transition-all ${
+                  className={`px-3 py-1.5 rounded-lg transition-all whitespace-nowrap ${
                     filterStatus === 'ALL' ? 'bg-primary text-white font-bold' : 'text-on-surface-variant'
                   }`}
                 >
@@ -513,7 +648,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setFilterStatus('VALID')}
-                  className={`px-3 py-1.5 rounded-lg transition-all ${
+                  className={`px-3 py-1.5 rounded-lg transition-all whitespace-nowrap ${
                     filterStatus === 'VALID' ? 'bg-primary text-white font-bold' : 'text-on-surface-variant'
                   }`}
                 >
@@ -522,19 +657,21 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setFilterStatus('RESIDU')}
-                  className={`px-3 py-1.5 rounded-lg transition-all ${
+                  className={`px-3 py-1.5 rounded-lg transition-all whitespace-nowrap ${
                     filterStatus === 'RESIDU' ? 'bg-primary text-white font-bold' : 'text-on-surface-variant'
                   }`}
                 >
                   Kurang JTM
                 </button>
               </div>
+            </div>
 
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-surface-container/60">
               {onNavigateToAiSimulator && (
                 <button
                   type="button"
                   onClick={onNavigateToAiSimulator}
-                  className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-teal-600 hover:from-indigo-500 hover:to-teal-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm"
+                  className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-teal-600 hover:from-indigo-500 hover:to-teal-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm whitespace-nowrap"
                   title="Simulasikan jam & tugas tambahan guru sertifikasi secara AI sebelum diinput ke GTK"
                 >
                   <span className="material-symbols-outlined text-base">auto_awesome</span>
@@ -547,7 +684,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
               <button
                 type="button"
                 onClick={handleExportGtk}
-                className="px-3.5 py-2 rounded-xl bg-surface-container-low text-primary text-xs font-semibold hover:bg-surface-container flex items-center gap-1.5 border border-surface-container"
+                className="px-3.5 py-2 rounded-xl bg-surface-container-low text-primary text-xs font-semibold hover:bg-surface-container flex items-center gap-1.5 border border-surface-container whitespace-nowrap"
               >
                 <span className="material-symbols-outlined text-base text-emerald-700">table_view</span>
                 <span>Ekspor GTK</span>
@@ -559,7 +696,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                   setImportType('gtk');
                   setIsImportModalOpen(true);
                 }}
-                className="px-3.5 py-2 rounded-xl bg-surface-container-low text-primary text-xs font-semibold hover:bg-surface-container flex items-center gap-1.5 border border-surface-container"
+                className="px-3.5 py-2 rounded-xl bg-surface-container-low text-primary text-xs font-semibold hover:bg-surface-container flex items-center gap-1.5 border border-surface-container whitespace-nowrap"
               >
                 <span className="material-symbols-outlined text-base text-primary">upload_file</span>
                 <span>Import Banyak</span>
@@ -571,13 +708,39 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                   setEditingGtk(null);
                   setIsGtkModalOpen(true);
                 }}
-                className="px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-container flex items-center gap-1.5 shadow-sm"
+                className="px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-container flex items-center gap-1.5 shadow-sm whitespace-nowrap"
               >
                 <span className="material-symbols-outlined text-base">person_add</span>
                 <span>Tambah GTK</span>
               </button>
             </div>
           </div>
+
+          {/* Warning Banner for Shifted / Footer Imported GTK Rows */}
+          {importedGtkIssueStats.totalIssues > 0 && (
+            <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-200">
+                <span className="material-symbols-outlined text-xl text-amber-600 dark:text-amber-400 shrink-0 mt-0.5">warning</span>
+                <div className="space-y-0.5">
+                  <div className="font-bold">
+                    Terdeteksi format kolom hasil import GTK belum rapi ({importedGtkIssueStats.shiftedRows} baris bergeser
+                    {importedGtkIssueStats.footerRows > 0 ? `, ${importedGtkIssueStats.footerRows} baris TOTAL` : ''})
+                  </div>
+                  <p className="text-[11px] text-amber-800/90 dark:text-amber-200/80 leading-relaxed">
+                    Beberapa baris berisi tanggal lahir di kolom Mata Pelajaran, <code className="font-mono">L/P</code> di Jenis PTK, status kepegawaian di Tugas Tambahan, atau angka NIP di kolom JTM. Anda bisa langsung memilih mata pelajaran di kolom tabel atau rapikan formatnya terlebih dahulu.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleCleanupImportedGtk}
+                className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm shrink-0 whitespace-nowrap cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-base">cleaning_services</span>
+                <span>Bersihkan Baris TOTAL &amp; Rapikan Kolom</span>
+              </button>
+            </div>
+          )}
 
           {/* Table GTK */}
           <div className="overflow-x-auto rounded-2xl bg-surface-container-lowest border border-surface-container shadow-xs">
@@ -608,10 +771,44 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                         {g.statusKepegawaian}
                       </span>
                     </td>
-                    <td className="py-3 px-3">
-                      <span className="font-medium text-on-surface">{g.mapelUtama}</span>
+                    <td className="py-3 px-3 min-w-[200px]">
+                      {(() => {
+                        const rawMapel = (g.mapelUtama || '').trim();
+                        const dateLike = isDateLikeText(rawMapel);
+                        const isUnset = !rawMapel || rawMapel === 'Belum Diatur' || rawMapel === 'Umum' || dateLike;
+                        const matched = mapelSelectOptions.find((opt) => opt.toLowerCase() === rawMapel.toLowerCase());
+                        const selectVal = isUnset ? '' : (matched || rawMapel);
+                        const isCustom = !isUnset && !matched;
+                        return (
+                          <div className="space-y-1">
+                            <select
+                              aria-label={`Mata pelajaran untuk ${g.nama}`}
+                              value={selectVal}
+                              onChange={(e) => handleInlineMapelChange(g.id, e.target.value)}
+                              className={`w-full max-w-[220px] px-2 py-1 rounded-lg border text-[11px] font-semibold focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer ${
+                                isUnset
+                                  ? 'bg-amber-50/80 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300'
+                                  : 'bg-surface-container-low border-surface-container text-on-surface'
+                              }`}
+                            >
+                              <option value="">+ Atur Mapel...</option>
+                              {isCustom && <option value={rawMapel}>{rawMapel}</option>}
+                              {mapelSelectOptions.map((opt) => (
+                                <option key={opt} value={opt}>
+                                  {opt}
+                                </option>
+                              ))}
+                            </select>
+                            {dateLike && (
+                              <span className="text-[10px] text-amber-700 dark:text-amber-400 block">
+                                Ex-import: {rawMapel}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })()}
                       {g.tugasTambahan && g.tugasTambahan !== 'Tidak Ada' && (
-                        <span className="text-[10.5px] text-primary block mt-0.5 font-semibold">
+                        <span className="text-[10.5px] text-primary block mt-1 font-semibold">
                           + {g.tugasTambahan}
                         </span>
                       )}
@@ -1284,6 +1481,16 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
 
               <button
                 type="button"
+                onClick={handleLoadStandardMapel}
+                className="px-3.5 py-2 rounded-xl bg-surface-container-low text-primary text-xs font-semibold hover:bg-surface-container flex items-center gap-1.5 border border-surface-container"
+                title="Muat daftar mata pelajaran standar Kurikulum Merdeka SMA NU Kaplongan tanpa menimpa data yang sudah ada"
+              >
+                <span className="material-symbols-outlined text-base text-indigo-600">library_add</span>
+                <span>Muat Mapel Standar</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setIsMapelJpAdjustModalOpen(true)}
                 className="px-3.5 py-2 rounded-xl bg-surface-container-low text-primary text-xs font-semibold hover:bg-surface-container flex items-center gap-1.5 border border-surface-container"
               >
@@ -1319,7 +1526,47 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container/60">
-                {filteredMapel.map((m) => (
+                {filteredMapel.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-10 px-6 text-center">
+                      <div className="max-w-md mx-auto space-y-3">
+                        <span className="material-symbols-outlined text-4xl text-outline/60">menu_book</span>
+                        <div className="font-bold text-sm text-primary">
+                          {mapelList.length === 0
+                            ? 'Daftar Mata Pelajaran Masih Kosong'
+                            : 'Tidak ada mata pelajaran yang cocok dengan pencarian'}
+                        </div>
+                        <p className="text-xs text-on-surface-variant leading-relaxed">
+                          {mapelList.length === 0
+                            ? 'Muat daftar mata pelajaran standar Kurikulum Merdeka SMA NU Kaplongan (21 Mapel termasuk Aswaja & P5) atau tambahkan manual.'
+                            : 'Coba ubah kata kunci pencarian atau pilih filter Semua.'}
+                        </p>
+                        {mapelList.length === 0 && (
+                          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                            <button
+                              type="button"
+                              onClick={handleLoadStandardMapel}
+                              className="px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-container flex items-center gap-1.5 shadow-sm cursor-pointer"
+                            >
+                              <span className="material-symbols-outlined text-base">library_add</span>
+                              <span>Muat Daftar Mapel Standar SMA NU Kaplongan</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingMapel(null);
+                                setIsMapelModalOpen(true);
+                              }}
+                              className="px-4 py-2 rounded-xl bg-surface-container-low text-primary border border-surface-container text-xs font-semibold hover:bg-surface-container cursor-pointer"
+                            >
+                              + Tambah Mapel Manual
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ) : filteredMapel.map((m) => (
                   <tr key={m.id} className="hover:bg-surface-container-low/40">
                     <td className="py-3 px-4">
                       <div className="font-bold text-primary">{m.namaMapel}</div>
@@ -1387,6 +1634,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
         }}
         onSave={handleSaveGtk}
         initialData={editingGtk}
+        mapelList={mapelList}
       />
 
       {/* Modal: Tambah / Edit Siswa */}

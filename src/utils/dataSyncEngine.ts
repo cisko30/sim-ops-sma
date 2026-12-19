@@ -166,7 +166,12 @@ export function reconcileAllMasterData(input: ReconcileInput): ReconcileResult {
       const gMapel = (g.mapelUtama || '').toLowerCase();
       return gMapel === m.namaMapel.toLowerCase() || (mapelKey.length >= 4 && gMapel.includes(mapelKey));
     });
-    const isGeneric = !m.guruPengampu || /^guru\s+/i.test(m.guruPengampu.trim());
+    const pengampuClean = (m.guruPengampu || '').trim().toLowerCase();
+    const isGeneric =
+      !pengampuClean ||
+      /^guru\s+/i.test(pengampuClean) ||
+      pengampuClean === 'belum ditentukan' ||
+      pengampuClean === 'belum diatur';
     if (matchedTeacher && isGeneric && m.guruPengampu !== matchedTeacher.nama) {
       changesCount++;
       return { ...m, guruPengampu: matchedTeacher.nama };

@@ -792,3 +792,54 @@ export const DEFAULT_MAPEL_LIST: MapelItem[] = [
   { id: 'mp-15', kodeMapel: 'MP-ASW-15', namaMapel: 'Ke-NU-an / Pendidikan Ahlussunnah wal Jamaah (Aswaja)', kategori: 'Muatan Lokal & P5', fase: 'Semua Fase', alokasiJp: 2, guruPengampu: 'H. Abdul Ghofur, S.Ag' },
   { id: 'mp-16', kodeMapel: 'MP-P5-16', namaMapel: 'Projek Penguatan Profil Pelajar Pancasila (P5)', kategori: 'Muatan Lokal & P5', fase: 'Semua Fase', alokasiJp: 6, guruPengampu: 'Tim Fasilitator P5' }
 ];
+
+export const STANDARD_MAPEL_PRESETS: Array<Omit<MapelItem, 'guruPengampu'>> = [
+  { id: 'mp-std-pai', kodeMapel: 'MP-PAI-01', namaMapel: 'Pendidikan Agama Islam & Budi Pekerti', kategori: 'Mata Pelajaran Wajib (Umum)', fase: 'Semua Fase', alokasiJp: 3 },
+  { id: 'mp-std-pkn', kodeMapel: 'MP-PKN-02', namaMapel: 'Pendidikan Pancasila & Kewarganegaraan', kategori: 'Mata Pelajaran Wajib (Umum)', fase: 'Semua Fase', alokasiJp: 2 },
+  { id: 'mp-std-bin', kodeMapel: 'MP-BIN-03', namaMapel: 'Bahasa Indonesia', kategori: 'Mata Pelajaran Wajib (Umum)', fase: 'Semua Fase', alokasiJp: 4 },
+  { id: 'mp-std-mtk', kodeMapel: 'MP-MTK-04', namaMapel: 'Matematika Umum', kategori: 'Mata Pelajaran Wajib (Umum)', fase: 'Semua Fase', alokasiJp: 4 },
+  { id: 'mp-std-big', kodeMapel: 'MP-BIG-05', namaMapel: 'Bahasa Inggris', kategori: 'Mata Pelajaran Wajib (Umum)', fase: 'Semua Fase', alokasiJp: 3 },
+  { id: 'mp-std-pjk', kodeMapel: 'MP-PJK-06', namaMapel: 'Pendidikan Jasmani & Olahraga (PJOK)', kategori: 'Mata Pelajaran Wajib (Umum)', fase: 'Semua Fase', alokasiJp: 3 },
+  { id: 'mp-std-sej', kodeMapel: 'MP-SEJ-07', namaMapel: 'Sejarah Indonesia', kategori: 'Mata Pelajaran Wajib (Umum)', fase: 'Semua Fase', alokasiJp: 2 },
+  { id: 'mp-std-sbp', kodeMapel: 'MP-SBP-08', namaMapel: 'Seni Budaya & Prakarya', kategori: 'Mata Pelajaran Wajib (Umum)', fase: 'Semua Fase', alokasiJp: 2 },
+  { id: 'mp-std-inf', kodeMapel: 'MP-INF-09', namaMapel: 'Informatika & Literasi Digital', kategori: 'Mata Pelajaran Wajib (Umum)', fase: 'Fase E (Kelas X)', alokasiJp: 3 },
+  { id: 'mp-std-fis', kodeMapel: 'MP-FIS-10', namaMapel: 'Fisika Peminatan', kategori: 'Pilihan MIPA / Saintek', fase: 'Fase F (Kelas XI & XII)', alokasiJp: 5 },
+  { id: 'mp-std-kim', kodeMapel: 'MP-KIM-11', namaMapel: 'Kimia Peminatan', kategori: 'Pilihan MIPA / Saintek', fase: 'Fase F (Kelas XI & XII)', alokasiJp: 5 },
+  { id: 'mp-std-bio', kodeMapel: 'MP-BIO-12', namaMapel: 'Biologi Peminatan', kategori: 'Pilihan MIPA / Saintek', fase: 'Fase F (Kelas XI & XII)', alokasiJp: 5 },
+  { id: 'mp-std-mlt', kodeMapel: 'MP-MLT-13', namaMapel: 'Matematika Tingkat Lanjut', kategori: 'Pilihan MIPA / Saintek', fase: 'Fase F (Kelas XI & XII)', alokasiJp: 5 },
+  { id: 'mp-std-eko', kodeMapel: 'MP-EKO-14', namaMapel: 'Ekonomi Peminatan', kategori: 'Pilihan IPS / Soshum', fase: 'Fase F (Kelas XI & XII)', alokasiJp: 5 },
+  { id: 'mp-std-sos', kodeMapel: 'MP-SOS-15', namaMapel: 'Sosiologi & Antropologi', kategori: 'Pilihan IPS / Soshum', fase: 'Fase F (Kelas XI & XII)', alokasiJp: 5 },
+  { id: 'mp-std-geo', kodeMapel: 'MP-GEO-16', namaMapel: 'Geografi', kategori: 'Pilihan IPS / Soshum', fase: 'Fase F (Kelas XI & XII)', alokasiJp: 5 },
+  { id: 'mp-std-arb', kodeMapel: 'MP-ARB-17', namaMapel: 'Bahasa Arab', kategori: 'Pilihan Bahasa & Budaya', fase: 'Semua Fase', alokasiJp: 3 },
+  { id: 'mp-std-snd', kodeMapel: 'MP-SND-18', namaMapel: 'Bahasa Sunda / Daerah', kategori: 'Muatan Lokal & P5', fase: 'Semua Fase', alokasiJp: 2 },
+  { id: 'mp-std-asw', kodeMapel: 'MP-ASW-19', namaMapel: 'Ke-NU-an / Pendidikan Ahlussunnah wal Jamaah (Aswaja)', kategori: 'Muatan Lokal & P5', fase: 'Semua Fase', alokasiJp: 2 },
+  { id: 'mp-std-bk', kodeMapel: 'MP-BK-20', namaMapel: 'Bimbingan & Konseling (BK)', kategori: 'Mata Pelajaran Wajib (Umum)', fase: 'Semua Fase', alokasiJp: 2 },
+  { id: 'mp-std-p5', kodeMapel: 'MP-P5-21', namaMapel: 'Projek Penguatan Profil Pelajar Pancasila (P5)', kategori: 'Muatan Lokal & P5', fase: 'Semua Fase', alokasiJp: 6 }
+];
+
+export const STANDARD_MAPEL_OPTIONS: string[] = STANDARD_MAPEL_PRESETS.map((m) => m.namaMapel);
+
+export const buildStandardMapelList = (): MapelItem[] =>
+  STANDARD_MAPEL_PRESETS.map((m) => ({
+    ...m,
+    guruPengampu: 'Belum Ditentukan'
+  }));
+
+export const isDateLikeText = (value?: string): boolean =>
+  /^\d{1,2}[/-]\d{1,2}[/-]\d{2,4}$/.test((value || '').trim());
+
+export const isFooterRowName = (value?: string): boolean =>
+  /^(total|jumlah|rekap|grand\s+total)\b/i.test((value || '').trim());
+
+export const isReligionText = (value?: string): boolean =>
+  /^(islam|kristen|protestan|katolik|hindu|buddha|budha|konghucu)$/i.test((value || '').trim());
+
+export const normalizeStatusKepegawaian = (raw?: string): GTKItem['statusKepegawaian'] | null => {
+  const s = (raw || '').trim().toUpperCase();
+  if (!s) return null;
+  if (s === 'PNS' || s.includes('PEGAWAI NEGERI')) return 'PNS';
+  if (s === 'PPPK' || s === 'P3K') return 'PPPK';
+  if (s === 'GTY' || s === 'GTY/PTY' || s === 'PTY' || s.includes('TETAP YAYASAN')) return 'GTY';
+  if (s.includes('HONOR') || s === 'GTT' || s === 'PTT') return 'Honor Sekolah';
+  return null;
+};

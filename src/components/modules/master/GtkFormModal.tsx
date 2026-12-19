@@ -1,5 +1,11 @@
-import React, { useState, useEffect } from 'react';
-import { GTKItem, DAPODIK_TUGAS_TAMBAHAN_LIST } from '../../../data/modulesData';
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  GTKItem,
+  MapelItem,
+  DAPODIK_TUGAS_TAMBAHAN_LIST,
+  STANDARD_MAPEL_OPTIONS,
+  isDateLikeText
+} from '../../../data/modulesData';
 import { getQuickAiDutySuggestions } from '../../../utils/aiJtmSimulator';
 
 interface GtkFormModalProps {
@@ -7,13 +13,15 @@ interface GtkFormModalProps {
   onClose: () => void;
   onSave: (gtk: GTKItem) => void;
   initialData?: GTKItem | null;
+  mapelList?: MapelItem[];
 }
 
 export const GtkFormModal: React.FC<GtkFormModalProps> = ({
   isOpen,
   onClose,
   onSave,
-  initialData
+  initialData,
+  mapelList = []
 }) => {
   const [formData, setFormData] = useState<Partial<GTKItem>>({
     nama: '',
@@ -30,9 +38,30 @@ export const GtkFormModal: React.FC<GtkFormModalProps> = ({
     telepon: ''
   });
 
+  const [useCustomMapel, setUseCustomMapel] = useState(false);
+
+  const mapelOptions = useMemo(() => {
+    const seen = new Set<string>();
+    const options: string[] = [];
+    [...mapelList.map((m) => m.namaMapel), ...STANDARD_MAPEL_OPTIONS].forEach((raw) => {
+      const clean = (raw || '').trim();
+      if (!clean) return;
+      const key = clean.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        options.push(clean);
+      }
+    });
+    return options;
+  }, [mapelList]);
+
   useEffect(() => {
     if (initialData) {
       setFormData(initialData);
+      const current = (initialData.mapelUtama || '').trim();
+      const inList = mapelOptions.some((opt) => opt.toLowerCase() === current.toLowerCase());
+      const isEmptyOrPlaceholder = !current || current === 'Belum Diatur' || current === 'Umum' || isDateLikeText(current);
+      setUseCustomMapel(!isEmptyOrPlaceholder && !inList);
     } else {
       setFormData({
         nama: '',
@@ -48,8 +77,9 @@ export const GtkFormModal: React.FC<GtkFormModalProps> = ({
         sertifikasi: 'Belum',
         telepon: ''
       });
+      setUseCustomMapel(false);
     }
-  }, [initialData, isOpen]);
+  }, [initialData, isOpen, mapelOptions]);
 
   if (!isOpen) return null;
 
@@ -74,7 +104,7 @@ export const GtkFormModal: React.FC<GtkFormModalProps> = ({
       nipNuptk: formData.nipNuptk?.trim() || '-',
       jenisPtk: formData.jenisPtk || 'Guru Mapel',
       statusKepegawaian: formData.statusKepegawaian || 'GTY',
-      mapelUtama: formData.mapelUtama?.trim() || 'Umum',
+      mapelUtama: formData.mapelUtama?.trim() || 'Belum Diatur',
       kodeSertifikasi: formData.kodeSertifikasi?.trim() || (formData.sertifikasi === 'Sudah Sertifikasi' ? 'Bersertifikat' : '-'),
       jpPerRombel: 3,
       jumlahRombel: Math.ceil(jtmTatapMuka / 3) || 1,
@@ -206,13 +236,62 @@ export const GtkFormModal: React.FC<GtkFormModalProps> = ({
               <label className="block text-xs font-bold text-on-surface-variant mb-1">
                 Mata Pelajaran Utama / Bidang Tugas
               </label>
-              <input
-                type="text"
-                value={formData.mapelUtama || ''}
-                onChange={(e) => setFormData({ ...formData, mapelUtama: e.target.value })}
-                placeholder="Contoh: Matematika, Bahasa Indonesia"
-                className="w-full px-3.5 py-2 rounded-xl bg-surface-container-low border border-surface-container text-xs focus:outline-none focus:ring-2 focus:ring-primary/20"
-              />
+              {(() => {
+                const rawVal = (formData.mapelUtama || '').trim();
+                const dateDetected = isDateLikeText(rawVal);
+                const matchedOption = mapelOptions.find((opt) => opt.toLowerCase() === rawVal.toLowerCase());
+                const selectValue = useCustomMapel
+                  ? '__CUSTOM__'
+                  : matchedOption || '';
+                return (
+                  <div className="space-y-1.5">
+                    <select
+                      value={selectValue}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === '__CUSTOM__') {
+                          setUseCustomMapel(true);
+                          if (dateDetected || rawVal === 'Belum Diatur') {
+                            setFormData({ ...formData, mapelUtama: '' });
+                          }
+                        } else {
+                          setUseCustomMapel(false);
+                          setFormData({ ...formData, mapelUtama: val });
+                        }
+                      }}
+                      className="w-full px-3.5 py-2 rounded-xl bg-surface-container-low border border-surface-container text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    >
+                      <option value="">-- Pilih Mata Pelajaran --</option>
+                      {mapelOptions.map((opt) => (
+                        <option key={opt} value={opt}>
+                          {opt}
+                        </option>
+                      ))}
+                      <option value="__CUSTOM__">Lainnya / Ketik Manual...</option>
+                    </select>
+                    {useCustomMapel && (
+                      <input
+                        type="text"
+                        list="gtk-mapel-options"
+                        value={formData.mapelUtama || ''}
+                        onChange={(e) => setFormData({ ...formData, mapelUtama: e.target.value })}
+                        placeholder="Contoh: Bahasa Indonesia, Staf TU"
+                        className="w-full px-3.5 py-2 rounded-xl bg-surface-container-low border border-surface-container text-xs focus:outline-none focus:ring-2 focus:ring-primary/20"
+                      />
+                    )}
+                    <datalist id="gtk-mapel-options">
+                      {mapelOptions.map((opt) => (
+                        <option key={opt} value={opt} />
+                      ))}
+                    </datalist>
+                    {dateDetected && (
+                      <p className="text-[10.5px] text-amber-700 font-semibold">
+                        Nilai lama &ldquo;{rawVal}&rdquo; terdeteksi seperti tanggal lahir hasil import. Silakan pilih mata pelajaran yang benar.
+                      </p>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
 
             <div>
