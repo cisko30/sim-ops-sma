@@ -388,20 +388,26 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
   const importedGtkIssueStats = useMemo(() => {
     let footerRows = 0;
     let shiftedRows = 0;
+    const flaggedNames: string[] = [];
     gtkList.forEach((g) => {
       if (isFooterRowName(g.nama)) {
         footerRows++;
+        flaggedNames.push(`${g.nama} (baris total)`);
         return;
       }
-      const hasShifted =
-        /^[LP]$/i.test((g.jenisPtk || '').trim()) ||
-        isDateLikeText(g.mapelUtama) ||
-        (Number(g.jtmTatapMuka) || 0) > 100 ||
-        Boolean(normalizeStatusKepegawaian(g.tugasTambahan)) ||
-        isReligionText(g.telepon);
-      if (hasShifted) shiftedRows++;
+      const issues: string[] = [];
+      if (/^[LP]$/i.test((g.jenisPtk || '').trim())) issues.push('JK di Jenis PTK');
+      if (isDateLikeText(g.mapelUtama)) issues.push('tanggal di Mapel');
+      if ((Number(g.jtmTatapMuka) || 0) > 100) issues.push('NIP di JTM');
+      if ((Number(g.jumlahRombel) || 0) > 100) issues.push('jumlah rombel tidak valid');
+      if (normalizeStatusKepegawaian(g.tugasTambahan)) issues.push('status di Tugas Tambahan');
+      if (isReligionText(g.telepon)) issues.push('agama di HP');
+      if (issues.length > 0) {
+        shiftedRows++;
+        flaggedNames.push(`${g.nama} (${issues.join(', ')})`);
+      }
     });
-    return { footerRows, shiftedRows, totalIssues: footerRows + shiftedRows };
+    return { footerRows, shiftedRows, totalIssues: footerRows + shiftedRows, flaggedNames };
   }, [gtkList]);
 
   const handleInlineMapelChange = (gtkId: string, nextMapel: string) => {
@@ -441,12 +447,16 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
 
         let nextJtmTm = Number(g.jtmTatapMuka) || 0;
         let nextNip = g.nipNuptk;
+        let nextJumlahRombel = Number(g.jumlahRombel) || 0;
         if (nextJtmTm > 100) {
           invalidNipCount++;
           nextJtmTm = 0;
           if (!nextNip || nextNip === '-') {
             nextNip = 'Perlu Input Ulang NIP';
           }
+        }
+        if (nextJumlahRombel > 100 || (Number(g.jtmTatapMuka) || 0) > 100) {
+          nextJumlahRombel = nextJtmTm > 0 ? Math.ceil(nextJtmTm / (Number(g.jpPerRombel) || 3)) : 0;
         }
         const total = nextJtmTm + nextJtmTugas;
         return {
@@ -458,6 +468,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
           tugasTambahan: nextTugas,
           tugasTambahanId: nextTugasId,
           jtmTatapMuka: nextJtmTm,
+          jumlahRombel: nextJumlahRombel,
           jtmTugasTambahan: nextJtmTugas,
           totalJtm: total,
           telepon: nextTelepon,
@@ -727,7 +738,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                     {importedGtkIssueStats.footerRows > 0 ? `, ${importedGtkIssueStats.footerRows} baris TOTAL` : ''})
                   </div>
                   <p className="text-[11px] text-amber-800/90 dark:text-amber-200/80 leading-relaxed">
-                    Beberapa baris berisi tanggal lahir di kolom Mata Pelajaran, <code className="font-mono">L/P</code> di Jenis PTK, status kepegawaian di Tugas Tambahan, atau angka NIP di kolom JTM. Anda bisa langsung memilih mata pelajaran di kolom tabel atau rapikan formatnya terlebih dahulu.
+                    Baris terdeteksi: <strong>{importedGtkIssueStats.flaggedNames.slice(0, 4).join('; ')}{importedGtkIssueStats.flaggedNames.length > 4 ? ` (+${importedGtkIssueStats.flaggedNames.length - 4} lainnya)` : ''}</strong>. Klik tombol di samping untuk merapikannya otomatis (mata pelajaran tidak ditebak).
                   </p>
                 </div>
               </div>

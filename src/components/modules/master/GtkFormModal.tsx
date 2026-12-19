@@ -57,7 +57,13 @@ export const GtkFormModal: React.FC<GtkFormModalProps> = ({
 
   useEffect(() => {
     if (initialData) {
-      setFormData(initialData);
+      const normalizedJenis = /^[LP]$/i.test((initialData.jenisPtk || '').trim())
+        ? 'Guru Mapel'
+        : initialData.jenisPtk || 'Guru Mapel';
+      setFormData({
+        ...initialData,
+        jenisPtk: normalizedJenis
+      });
       const current = (initialData.mapelUtama || '').trim();
       const inList = mapelOptions.some((opt) => opt.toLowerCase() === current.toLowerCase());
       const isEmptyOrPlaceholder = !current || current === 'Belum Diatur' || current === 'Umum' || isDateLikeText(current);
@@ -98,16 +104,21 @@ export const GtkFormModal: React.FC<GtkFormModalProps> = ({
     e.preventDefault();
     if (!formData.nama?.trim()) return;
 
+    const rawJenisSubmit = (formData.jenisPtk || '').trim();
+    const cleanJenisSubmit = /^[LP]$/i.test(rawJenisSubmit) ? 'Guru Mapel' : (rawJenisSubmit || 'Guru Mapel');
+    const rawMapelSubmit = (formData.mapelUtama || '').trim();
+    const cleanMapelSubmit = !rawMapelSubmit || isDateLikeText(rawMapelSubmit) ? 'Belum Diatur' : rawMapelSubmit;
+
     const newGtk: GTKItem = {
       id: initialData?.id || `gtk-${Date.now()}`,
       nama: formData.nama.trim(),
       nipNuptk: formData.nipNuptk?.trim() || '-',
-      jenisPtk: formData.jenisPtk || 'Guru Mapel',
+      jenisPtk: cleanJenisSubmit,
       statusKepegawaian: formData.statusKepegawaian || 'GTY',
-      mapelUtama: formData.mapelUtama?.trim() || 'Belum Diatur',
+      mapelUtama: cleanMapelSubmit,
       kodeSertifikasi: formData.kodeSertifikasi?.trim() || (formData.sertifikasi === 'Sudah Sertifikasi' ? 'Bersertifikat' : '-'),
       jpPerRombel: 3,
-      jumlahRombel: Math.ceil(jtmTatapMuka / 3) || 1,
+      jumlahRombel: jtmTatapMuka > 0 ? Math.ceil(jtmTatapMuka / 3) : 0,
       rombelList: ['X-1', 'XI-1'],
       jtmTatapMuka: jtmTatapMuka,
       jtmTugasTambahan: jtmTugasTambahan,
